@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Zbir.Api/Zbir.Api.csproj" />
+    <Project Path="src/Zbir.Domain/Zbir.Domain.csproj" />
+    <Project Path="src/Zbir.Infrastructure/Zbir.Infrastructure.csproj" />
+    <Project Path="src/Zbir.Worker/Zbir.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Zbir.Domain.Tests/Zbir.Domain.Tests.csproj" />
+    <Project Path="tests/Zbir.Infrastructure.Tests/Zbir.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>
