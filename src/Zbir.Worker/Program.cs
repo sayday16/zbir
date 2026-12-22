@@ -1,7 +1,11 @@
+using Zbir.Infrastructure;
 using Zbir.Worker;
 
 var builder = Host.CreateApplicationBuilder(args);
-builder.Services.AddHostedService<Worker>();
+
+builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("Zbir"));
+builder.Services.AddHostedService<DatabaseConnectionCheck>();
 
 var host = builder.Build();
-host.Run();
+
+await host.RunAsync();
