@@ -350,7 +350,3 @@ $RECYCLE.BIN/
 *.swp
 
 .env
-.claude/
-CLAUDE.md
-CLAUDE.local.md
-ZBIR_PLAN.md
