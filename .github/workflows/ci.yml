@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet restore Zbir.slnx
+      - run: dotnet format Zbir.slnx --verify-no-changes --no-restore
+      - run: dotnet build Zbir.slnx --no-restore -c Release
+      - run: dotnet test Zbir.slnx --no-build -c Release
+
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate database password
+        run: echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" > .env
+      - run: docker compose up -d --build
+      - name: Check health endpoint
+        run: curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors http://localhost:8080/health
+      - if: failure()
+        run: docker compose logs
