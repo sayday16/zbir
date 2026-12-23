@@ -1,0 +1,18 @@
+{
+  "clientId": "test-client",
+  "name": "Тестовий Власник",
+  "webHookUrl": "",
+  "permissions": "psfj",
+  "accounts": [],
+  "jars": [
+    {
+      "id": "test-jar",
+      "sendId": "jar/test-send-id",
+      "title": "На футзал",
+      "description": "",
+      "currencyCode": 980,
+      "balance": 4000,
+      "goal": 100000
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+[
+  {
+    "id": "test-transaction-2",
+    "time": 1768503600,
+    "description": "Від: Богдан Вигаданий",
+    "comment": "За гру",
+    "mcc": 4829,
+    "originalMcc": 4829,
+    "amount": 2000,
+    "operationAmount": 2000,
+    "currencyCode": 980,
+    "commissionRate": 0,
+    "cashbackAmount": 0,
+    "balance": 4000,
+    "hold": false
+  },
+  {
+    "id": "test-transaction-1",
+    "time": 1768500000,
+    "description": "Від: Андрій Тестовий",
+    "mcc": 4829,
+    "originalMcc": 4829,
+    "amount": 2000,
+    "operationAmount": 2000,
+    "currencyCode": 980,
+    "commissionRate": 0,
+    "cashbackAmount": 0,
+    "balance": 2000,
+    "hold": true
+  }
+]
