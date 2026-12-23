@@ -2,7 +2,7 @@
 
 Zbir helps a futsal group collect money for games and keep match statistics. Players will use it through a Telegram bot and a Telegram Mini App.
 
-The project is in progress. It has the skeleton (the solution, the database, containers and CI) and a read-only monobank client. Payments are not imported yet.
+The project is in progress. It has the skeleton (the solution, the database, containers and CI), a read-only monobank client and the domain model with its tables. Payments are not imported yet, and there are no endpoints or screens for games.
 
 ## Architecture
 
@@ -28,10 +28,21 @@ flowchart LR
 
 - **Migrations run as a separate one-off container.** The API and the worker start only after it succeeds, so they never race to change the schema.
 - **Every member belongs to a group.** `GroupId` is a required foreign key from the first migration, which prepares the data for group isolation.
+- **The database also rejects data from another group.** Games, matches and ledger entries reference members through keys that include `GroupId`, so a mistake in code cannot mix groups.
+- **Scores and statistics are not stored.** They are calculated from match lineups and goals, so correcting a match corrects everything derived from it.
+- **A player appears in a match once.** The primary key of a match player is the match and the member, so the same person cannot be in both teams.
+- **The ledger is append-only.** Amounts are whole kopecks and a balance is the sum of entries. A mistake is fixed with a reversal, and a PostgreSQL trigger rejects updates and deletes.
 - **Database tests run on real PostgreSQL** through Testcontainers, not on an in-memory substitute.
 - **The monobank client waits instead of failing on the rate limit.** The documented limit is one request per 60 seconds, so all requests in a process share one gate. The limit is not stored: after a restart the bank may answer 429, and the client handles it.
 - **Retries are limited to three attempts.** 429, server errors and network errors are retried after `Retry-After` or 60 seconds, whichever is longer. Other errors, such as an invalid token, fail at once.
 - **HTTP logging is off for monobank**, because request addresses contain jar ids.
+
+## Match rules
+
+- A match ends when one team scores two goals or after seven minutes.
+- If the opening match is tied after seven minutes, it continues until the next goal.
+- The winner stays and the team that has waited longest enters. After a draw, the team that has been on the field longer leaves.
+- Play time counts for the whole lineup, including a substitute. A match recorded without a duration has unknown play time.
 
 ## Run
 
