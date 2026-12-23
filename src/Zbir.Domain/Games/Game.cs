@@ -90,7 +90,7 @@ public sealed class Game
     public void RemovePlayer(Guid memberId) =>
         _players.RemoveAll(player => player.MemberId == memberId);
 
-    internal void EnsureSameGroup(Member member)
+    private void EnsureSameGroup(Member member)
     {
         if (member.GroupId != GroupId)
         {
