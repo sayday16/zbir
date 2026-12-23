@@ -23,6 +23,11 @@ public static class DependencyInjection
             .AddScoped<AttendanceService>();
     }
 
+    public static IServiceCollection AddMonobankImport(this IServiceCollection services) =>
+        services
+            .AddTransient<IStatementSource, MonobankStatementSource>()
+            .AddScoped<StatementImporter>();
+
     public static IServiceCollection AddMonobank(this IServiceCollection services, string? token)
     {
         services.TryAddSingleton(TimeProvider.System);
