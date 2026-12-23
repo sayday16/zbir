@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Zbir.Infrastructure.Monobank;
+using Zbir.Infrastructure.Payments;
 using Zbir.Infrastructure.Persistence;
 
 namespace Zbir.Infrastructure;
@@ -15,7 +16,11 @@ public static class DependencyInjection
             throw new InvalidOperationException("Connection string 'ConnectionStrings:Zbir' is not configured.");
         }
 
-        return services.AddDbContext<ZbirDbContext>(options => options.UseNpgsql(connectionString));
+        services.TryAddSingleton(TimeProvider.System);
+
+        return services
+            .AddDbContext<ZbirDbContext>(options => options.UseNpgsql(connectionString))
+            .AddScoped<AttendanceService>();
     }
 
     public static IServiceCollection AddMonobank(this IServiceCollection services, string? token)
