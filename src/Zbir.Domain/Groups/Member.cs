@@ -20,6 +20,8 @@ public sealed class Member
 
     public DateTimeOffset CreatedAt { get; private set; }
 
+    public long? TelegramUserId { get; private set; }
+
     public static Member Create(Guid groupId, string displayName, DateTimeOffset createdAt)
     {
         if (groupId == Guid.Empty)
@@ -32,5 +34,15 @@ public sealed class Member
             groupId,
             RequiredName.Normalize(displayName, DisplayNameMaxLength),
             createdAt.ToUniversalTime());
+    }
+
+    public void LinkTelegram(long telegramUserId)
+    {
+        if (TelegramUserId is not null && TelegramUserId != telegramUserId)
+        {
+            throw new InvalidOperationException("Member is linked to another Telegram account.");
+        }
+
+        TelegramUserId = telegramUserId;
     }
 }
