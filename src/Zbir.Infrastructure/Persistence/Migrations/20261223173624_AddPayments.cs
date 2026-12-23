@@ -158,18 +158,13 @@ namespace Zbir.Infrastructure.Persistence.Migrations
             migrationBuilder.CreateIndex(
                 name: "IX_PayerAliases_GroupId_BankTransactionId",
                 table: "PayerAliases",
-                columns: new[] { "GroupId", "BankTransactionId" });
+                columns: new[] { "GroupId", "BankTransactionId" },
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_PayerAliases_GroupId_MemberId",
                 table: "PayerAliases",
                 columns: new[] { "GroupId", "MemberId" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_PayerAliases_GroupId_Signature_MemberId",
-                table: "PayerAliases",
-                columns: new[] { "GroupId", "Signature", "MemberId" },
-                unique: true);
 
             migrationBuilder.AddForeignKey(
                 name: "FK_LedgerEntries_BankTransactions_GroupId_BankTransactionId",

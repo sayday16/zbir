@@ -11,7 +11,7 @@ internal sealed class PayerAliasConfiguration : IEntityTypeConfiguration<PayerAl
     {
         builder.ToTable("PayerAliases");
         builder.Property(alias => alias.Id).ValueGeneratedNever();
-        builder.HasIndex(alias => new { alias.GroupId, alias.Signature, alias.MemberId }).IsUnique();
+        builder.HasIndex(alias => new { alias.GroupId, alias.BankTransactionId }).IsUnique();
 
         builder.HasOne<Member>()
             .WithMany()

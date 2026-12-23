@@ -20,7 +20,8 @@ public static class DependencyInjection
 
         return services
             .AddDbContext<ZbirDbContext>(options => options.UseNpgsql(connectionString))
-            .AddScoped<AttendanceService>();
+            .AddScoped<AttendanceService>()
+            .AddScoped<PaymentService>();
     }
 
     public static IServiceCollection AddMonobankImport(this IServiceCollection services) =>
