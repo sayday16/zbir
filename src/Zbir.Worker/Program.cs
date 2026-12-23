@@ -15,6 +15,18 @@ if (args is ["monobank", .. var monobankArgs])
 }
 
 builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("Zbir"));
+
+if (args is ["payments", .. var paymentsArgs])
+{
+    builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.None);
+    builder.Services.AddMonobankImport().AddScoped<PaymentsCommand>();
+
+    using var commandHost = builder.Build();
+    await using var scope = commandHost.Services.CreateAsyncScope();
+
+    return await scope.ServiceProvider.GetRequiredService<PaymentsCommand>().RunAsync(paymentsArgs);
+}
+
 builder.Services.AddHostedService<DatabaseConnectionCheck>();
 
 using var host = builder.Build();

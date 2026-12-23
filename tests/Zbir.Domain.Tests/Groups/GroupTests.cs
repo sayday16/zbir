@@ -15,6 +15,25 @@ public class GroupTests
     }
 
     [Fact]
+    public void Create_NewGroup_UsesDefaultPaymentSettings()
+    {
+        var group = Group.Create("Thursday Futsal", KyivEvening);
+
+        Assert.Equal(2000, group.GamePriceKopecks);
+        Assert.True(group.CreditsFullNameMatch);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void SetGamePrice_NotPositive_Throws(long kopecks)
+    {
+        var group = Group.Create("Thursday Futsal", KyivEvening);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => group.SetGamePrice(kopecks));
+    }
+
+    [Fact]
     public void Create_LocalTime_StoresUtc()
     {
         var group = Group.Create("Thursday Futsal", KyivEvening);

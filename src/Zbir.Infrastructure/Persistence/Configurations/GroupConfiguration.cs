@@ -8,6 +8,9 @@ internal sealed class GroupConfiguration : IEntityTypeConfiguration<Group>
 {
     public void Configure(EntityTypeBuilder<Group> builder)
     {
+        builder.ToTable("Groups", table => table.HasCheckConstraint(
+            "CK_Groups_GamePrice",
+            "\"GamePriceKopecks\" > 0"));
         builder.Property(group => group.Id).ValueGeneratedNever();
         builder.Property(group => group.Name).HasMaxLength(Group.NameMaxLength);
     }
