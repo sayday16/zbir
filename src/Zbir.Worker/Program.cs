@@ -27,9 +27,56 @@ if (args is ["payments", .. var paymentsArgs])
     return await scope.ServiceProvider.GetRequiredService<PaymentsCommand>().RunAsync(paymentsArgs);
 }
 
+var telegramToken = builder.Configuration["Telegram:Token"];
+var hasTelegramToken = !string.IsNullOrWhiteSpace(telegramToken);
+
+if (hasTelegramToken)
+{
+    builder.Services.AddTelegramBot(telegramToken!);
+}
+
+if (args is ["telegram", .. var telegramArgs])
+{
+    builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.None);
+    builder.Services.AddScoped<TelegramCommand>();
+
+    using var commandHost = builder.Build();
+    await using var scope = commandHost.Services.CreateAsyncScope();
+
+    return await scope.ServiceProvider.GetRequiredService<TelegramCommand>().RunAsync(telegramArgs);
+}
+
+builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
 builder.Services.AddHostedService<DatabaseConnectionCheck>();
 
+var hasMonobankToken = !string.IsNullOrWhiteSpace(builder.Configuration["Monobank:Token"]);
+
+if (hasTelegramToken)
+{
+    builder.Services
+        .AddHostedService<TelegramUpdatesJob>()
+        .AddHostedService<GamePollsJob>();
+}
+
+if (hasMonobankToken)
+{
+    builder.Services
+        .AddMonobankImport()
+        .AddHostedService<PaymentImportJob>();
+}
+
 using var host = builder.Build();
+var logger = host.Services.GetRequiredService<ILogger<Program>>();
+
+if (!hasTelegramToken)
+{
+    logger.LogWarning("Telegram:Token is not set, the bot is off");
+}
+
+if (!hasMonobankToken)
+{
+    logger.LogWarning("Monobank:Token is not set, automatic payment import is off");
+}
 
 await host.RunAsync();
 

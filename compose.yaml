@@ -47,7 +47,10 @@ services:
     build:
       context: .
       target: worker
-    environment: *database
+    environment:
+      <<: *database
+      Telegram__Token: ${TELEGRAM_TOKEN:-}
+      Monobank__Token: ${MONOBANK_TOKEN:-}
     restart: unless-stopped
     depends_on:
       migrate:
