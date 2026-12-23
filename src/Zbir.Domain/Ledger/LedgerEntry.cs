@@ -11,6 +11,8 @@ public sealed class LedgerEntry
         LedgerEntryKind kind,
         long amountKopecks,
         Guid? reversedEntryId,
+        Guid? gameId,
+        Guid? bankTransactionId,
         DateTimeOffset createdAt)
     {
         Id = id;
@@ -19,6 +21,8 @@ public sealed class LedgerEntry
         Kind = kind;
         AmountKopecks = amountKopecks;
         ReversedEntryId = reversedEntryId;
+        GameId = gameId;
+        BankTransactionId = bankTransactionId;
         CreatedAt = createdAt;
     }
 
@@ -34,20 +38,32 @@ public sealed class LedgerEntry
 
     public Guid? ReversedEntryId { get; private init; }
 
+    public Guid? GameId { get; private init; }
+
+    public Guid? BankTransactionId { get; private init; }
+
     public DateTimeOffset CreatedAt { get; private init; }
 
-    public static LedgerEntry Charge(Member member, long kopecks, DateTimeOffset createdAt)
+    public static LedgerEntry Charge(
+        Member member,
+        long kopecks,
+        DateTimeOffset createdAt,
+        Guid? gameId = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(kopecks);
 
-        return Create(member, LedgerEntryKind.Charge, -kopecks, createdAt);
+        return Create(member, LedgerEntryKind.Charge, -kopecks, gameId, bankTransactionId: null, createdAt);
     }
 
-    public static LedgerEntry Payment(Member member, long kopecks, DateTimeOffset createdAt)
+    public static LedgerEntry Payment(
+        Member member,
+        long kopecks,
+        DateTimeOffset createdAt,
+        Guid? bankTransactionId = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(kopecks);
 
-        return Create(member, LedgerEntryKind.Payment, kopecks, createdAt);
+        return Create(member, LedgerEntryKind.Payment, kopecks, gameId: null, bankTransactionId, createdAt);
     }
 
     public LedgerEntry Reverse(DateTimeOffset createdAt)
@@ -64,6 +80,8 @@ public sealed class LedgerEntry
             LedgerEntryKind.Reversal,
             -AmountKopecks,
             Id,
+            GameId,
+            BankTransactionId,
             createdAt.ToUniversalTime());
     }
 
@@ -71,6 +89,8 @@ public sealed class LedgerEntry
         Member member,
         LedgerEntryKind kind,
         long amountKopecks,
+        Guid? gameId,
+        Guid? bankTransactionId,
         DateTimeOffset createdAt) =>
         new(
             Guid.CreateVersion7(),
@@ -79,5 +99,7 @@ public sealed class LedgerEntry
             kind,
             amountKopecks,
             reversedEntryId: null,
+            gameId,
+            bankTransactionId,
             createdAt.ToUniversalTime());
 }
