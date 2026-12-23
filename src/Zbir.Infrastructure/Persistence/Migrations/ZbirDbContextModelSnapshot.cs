@@ -248,6 +248,42 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                     b.ToTable("Members");
                 });
 
+            modelBuilder.Entity("Zbir.Domain.Ledger.LedgerEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountKopecks")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ReversedEntryId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReversedEntryId")
+                        .IsUnique();
+
+                    b.HasIndex("GroupId", "MemberId", "ReversedEntryId");
+
+                    b.ToTable("LedgerEntries", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LedgerEntries_Amount", "(\"Kind\" = 1 AND \"AmountKopecks\" < 0 AND \"ReversedEntryId\" IS NULL) OR (\"Kind\" = 2 AND \"AmountKopecks\" > 0 AND \"ReversedEntryId\" IS NULL) OR (\"Kind\" = 3 AND \"AmountKopecks\" <> 0 AND \"ReversedEntryId\" IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Zbir.Domain.Games.Attendance", b =>
                 {
                     b.HasOne("Zbir.Domain.Games.Game", null)
@@ -372,6 +408,22 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                         .HasForeignKey("GroupId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Zbir.Domain.Ledger.LedgerEntry", b =>
+                {
+                    b.HasOne("Zbir.Domain.Groups.Member", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId", "MemberId")
+                        .HasPrincipalKey("GroupId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Zbir.Domain.Ledger.LedgerEntry", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId", "MemberId", "ReversedEntryId")
+                        .HasPrincipalKey("GroupId", "MemberId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Zbir.Domain.Games.Game", b =>
