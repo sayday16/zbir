@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Zbir.Domain;
 using Zbir.Domain.Games;
 using Zbir.Domain.Groups;
 using Zbir.Domain.Ledger;
@@ -41,8 +42,6 @@ public sealed class PaymentsCommand(
           payments cash-undo <entryId>
           payments balances <groupId>
         """;
-
-    private static readonly TimeZoneInfo Kyiv = TimeZoneInfo.FindSystemTimeZoneById("Europe/Kyiv");
 
     public async Task<int> RunAsync(string[] args)
     {
@@ -259,15 +258,11 @@ public sealed class PaymentsCommand(
             : throw new FormatException();
     }
 
-    private static DateTimeOffset ParseKyivTime(string text, string format)
-    {
-        var localTime = DateTime.ParseExact(text, format, CultureInfo.InvariantCulture);
-
-        return new DateTimeOffset(localTime, Kyiv.GetUtcOffset(localTime));
-    }
+    private static DateTimeOffset ParseKyivTime(string text, string format) =>
+        KyivTime.FromLocal(DateTime.ParseExact(text, format, CultureInfo.InvariantCulture));
 
     private static string FormatTransaction(BankTransaction transaction) =>
-        $"{transaction.Id} | {TimeZoneInfo.ConvertTime(transaction.OccurredAt, Kyiv):yyyy-MM-dd HH:mm:ss}"
+        $"{transaction.Id} | {KyivTime.ToLocal(transaction.OccurredAt):yyyy-MM-dd HH:mm:ss}"
         + $" | {FormatAmount(transaction.AmountKopecks)}"
         + $" | description: {transaction.Description} | comment: {transaction.Comment}";
 
