@@ -1,8 +1,8 @@
 # Zbir
 
-Zbir helps a futsal group collect money for games and keep match statistics. Players use it through a Telegram bot. A Telegram Mini App for recording matches is next.
+Zbir helps a futsal group collect money for games and keep match statistics. Players use it through a Telegram bot. The server for a Telegram Mini App that records matches is ready, its screen is next.
 
-The project is in progress. It has the skeleton (the solution, the database, containers and CI), a read-only monobank client, the domain model with its tables, payments (game charges, statement import and payer matching), and a Telegram bot that registers players, posts the weekly poll and shows debts. Payments are managed with worker commands for now. There are no screens yet.
+The project is in progress. It has the skeleton (the solution, the database, containers and CI), a read-only monobank client, the domain model with its tables, payments (game charges, statement import and payer matching), a Telegram bot that registers players, posts the weekly poll and shows debts, and the Mini App API for teams, attendance and live match recording. Payments are managed with worker commands for now. There are no screens yet.
 
 ## Architecture
 
@@ -22,7 +22,7 @@ flowchart LR
 | --- | --- |
 | `Zbir.Domain` | Business rules, no external dependencies |
 | `Zbir.Infrastructure` | EF Core, migrations and external services |
-| `Zbir.Api` | HTTP endpoints and the `migrate` command |
+| `Zbir.Api` | The Mini App API, the health check and the `migrate` command |
 | `Zbir.Worker` | The Telegram bot, background jobs and the `monobank`, `payments` and `telegram` commands |
 
 ## Decisions
@@ -44,6 +44,10 @@ flowchart LR
 - **The bot reads updates with long polling.** It needs no public address. An update is confirmed after it is handled, and it is retried while the database is unavailable.
 - **A poll is reserved in the database before it is sent.** If the result of sending is unknown, the bot does not repeat it and asks the organizer. A poll that was certainly not delivered is sent again.
 - **Telegram accounts are linked with approval.** A player enters a full name and the organizer confirms it, so nobody can claim another person's debt.
+- **The Mini App user is taken from a verified signature.** The server checks the Telegram `initData` signature on every request and never trusts a user id from the client. A signature is accepted for 24 hours.
+- **A game of another group looks like a missing one.** Every request first finds the caller among the members of the group that owns the game.
+- **Every recorder action has an id from the phone.** The server stores the result of each action and returns the same result when it is sent again, so a poor connection cannot add a second goal.
+- **One person records at a time.** The database allows one active recording per game. If somebody else takes it over, actions that arrive later from the old phone do not change the score and wait for the organizer.
 
 ## Match rules
 
@@ -164,17 +168,39 @@ Requirements: everything from [Manage payments](#manage-payments) and a bot crea
    ```
 
 4. Add the bot to the group chat and send the printed `/connect` message there. Whoever sends it becomes the organizer.
-5. Every player presses the join button and sends a full name. The organizer approves it in a private chat with the bot.
+5. Every player presses the join button, sends a full name and confirms it. The organizer approves it in a private chat with the bot.
 
 | Command | Where | Result |
 | --- | --- | --- |
 | `/balance` | Private chat | Debt and the time of the last payment import |
 | `/requests` | Private chat, organizer | Players waiting for approval |
+| `/join` | Group chat | The join button for new players |
 | `/poll` | Group chat, organizer | The poll for the next game now |
 
 The worker posts a missed poll after it starts again, if the game has not begun. With a monobank token it also imports payments every five minutes. Run only one worker with the same bot token.
 
 For Docker Compose, set `TELEGRAM_TOKEN` and `MONOBANK_TOKEN` in `.env`.
+
+## Mini App API
+
+The API reads the same `Telegram:Token` as the worker. Without it nobody can sign in. Every request needs the header `Authorization: tma <initData>`. Errors contain a stable `code`.
+
+| Request | Who | Result |
+| --- | --- | --- |
+| `GET /api/groups` | Member | Own groups |
+| `GET /api/groups/{groupId}/games` | Member | The last 20 games |
+| `GET /api/games/{gameId}` | Member | Teams, matches, the next pair and the current recorder |
+| `PUT /api/games/{gameId}/teams` | Organizer | Sets 3 or 4 lineups |
+| `POST /api/games/{gameId}/attendance` | Organizer | Confirms who came and charges them, after the game starts |
+| `DELETE /api/games/{gameId}/attendance/{memberId}` | Organizer | Revokes attendance and reverses the charge |
+| `POST /api/games/{gameId}/matches` | Organizer | Adds a match after the game |
+| `PUT /api/games/{gameId}/matches/{matchId}` | Organizer | Corrects a finished match |
+| `POST /api/games/{gameId}/recording` | Sitting player, organizer | Takes the recording, `takesOver` confirms taking it from another person |
+| `POST /api/games/{gameId}/recording/{sessionId}/actions` | Current recorder | Sends up to 100 actions in order |
+| `GET /api/games/{gameId}/late-actions` | Organizer | Actions that arrived after a takeover |
+| `POST /api/games/{gameId}/late-actions/{actionId}/review` | Organizer | Marks a late action as reviewed |
+
+Recorder actions are `startMatch`, `scoreGoal`, `undoGoal`, `finishByTime`, `cancelMatch`, `movePlayer` and `handOver`.
 
 ## Test
 

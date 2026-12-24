@@ -62,9 +62,15 @@ public sealed class Match
 
     private bool IsTiedOpening => IsOpening && Score.IsDraw;
 
-    public static Match Start(Game game, int number, Team firstTeam, Team secondTeam, DateTimeOffset startedAt)
+    public static Match Start(
+        Game game,
+        int number,
+        Team firstTeam,
+        Team secondTeam,
+        DateTimeOffset startedAt,
+        Guid? id = null)
     {
-        var match = Create(game, number, firstTeam, secondTeam, startedAt.ToUniversalTime());
+        var match = Create(game, number, firstTeam, secondTeam, startedAt.ToUniversalTime(), id);
         var firstLineup = LineupOf(game, firstTeam);
         var secondLineup = LineupOf(game, secondTeam);
 
@@ -74,9 +80,15 @@ public sealed class Match
         return match;
     }
 
-    public static Match RecordPlayed(Game game, int number, Team firstTeam, Team secondTeam, MatchReport report)
+    public static Match RecordPlayed(
+        Game game,
+        int number,
+        Team firstTeam,
+        Team secondTeam,
+        MatchReport report,
+        Guid? id = null)
     {
-        var match = Create(game, number, firstTeam, secondTeam, startedAt: null);
+        var match = Create(game, number, firstTeam, secondTeam, startedAt: null, id);
         match.Apply(report);
 
         return match;
@@ -154,7 +166,8 @@ public sealed class Match
         int number,
         Team firstTeam,
         Team secondTeam,
-        DateTimeOffset? startedAt)
+        DateTimeOffset? startedAt,
+        Guid? id)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(number, OpeningNumber);
         game.EnsureOwnTeam(firstTeam);
@@ -166,7 +179,7 @@ public sealed class Match
         }
 
         return new Match(
-            Guid.CreateVersion7(),
+            id ?? Guid.CreateVersion7(),
             game.GroupId,
             game.Id,
             number,

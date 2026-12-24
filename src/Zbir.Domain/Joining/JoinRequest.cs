@@ -5,6 +5,8 @@ namespace Zbir.Domain.Joining;
 
 public sealed class JoinRequest
 {
+    private const int MinWordLetters = 2;
+
     private JoinRequest(Guid id, Guid groupId, long telegramUserId, DateTimeOffset requestedAt)
     {
         Id = id;
@@ -23,6 +25,10 @@ public sealed class JoinRequest
 
     public string? FullName { get; private set; }
 
+    public Guid? NameConfirmationId { get; private set; }
+
+    public bool IsSubmitted => FullName is not null && NameConfirmationId is null;
+
     public static JoinRequest Create(Guid groupId, long telegramUserId, DateTimeOffset requestedAt) =>
         new(Guid.CreateVersion7(), groupId, telegramUserId, requestedAt.ToUniversalTime());
 
@@ -30,14 +36,33 @@ public sealed class JoinRequest
     {
         var name = fullName.Trim();
 
-        if (name.Length > Member.DisplayNameMaxLength || !PersonName.Parse(name).IsFullName)
+        if (name.Length > Member.DisplayNameMaxLength
+            || !PersonName.Parse(name).IsFullName
+            || HasShortenedWord(name))
         {
             return false;
         }
 
         FullName = name;
+        NameConfirmationId = Guid.NewGuid();
 
         return true;
+    }
+
+    public void ConfirmName()
+    {
+        if (FullName is null)
+        {
+            throw new InvalidOperationException("Full name is required.");
+        }
+
+        NameConfirmationId = null;
+    }
+
+    public void ClearName()
+    {
+        FullName = null;
+        NameConfirmationId = null;
     }
 
     public Member? FindUnlinkedMember(IEnumerable<Member> members)
@@ -60,11 +85,12 @@ public sealed class JoinRequest
 
     public Member Approve(Member? existingMember, DateTimeOffset approvedAt)
     {
-        var member = existingMember
-            ?? Member.Create(
-                GroupId,
-                FullName ?? throw new InvalidOperationException("Full name is required."),
-                approvedAt);
+        if (!IsSubmitted)
+        {
+            throw new InvalidOperationException("Full name is not confirmed.");
+        }
+
+        var member = existingMember ?? Member.Create(GroupId, FullName!, approvedAt);
 
         if (member.GroupId != GroupId)
         {
@@ -75,4 +101,8 @@ public sealed class JoinRequest
 
         return member;
     }
+
+    private static bool HasShortenedWord(string name) =>
+        name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Any(word => word.Count(char.IsLetter) < MinWordLetters);
 }

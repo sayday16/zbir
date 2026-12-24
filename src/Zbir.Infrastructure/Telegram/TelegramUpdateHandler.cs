@@ -14,6 +14,21 @@ public sealed class TelegramUpdateHandler(
     private const string Help =
         "Я веду збори на футзал.\n/balance - мій борг\n/requests - заявки гравців (для організатора)";
 
+    private static readonly HashSet<MessageType> UnreadableTypes =
+    [
+        MessageType.Animation,
+        MessageType.Audio,
+        MessageType.Contact,
+        MessageType.Dice,
+        MessageType.Document,
+        MessageType.Location,
+        MessageType.Photo,
+        MessageType.Sticker,
+        MessageType.Video,
+        MessageType.VideoNote,
+        MessageType.Voice
+    ];
+
     public async Task HandleAsync(Update update, CancellationToken cancellationToken)
     {
         switch (update)
@@ -30,6 +45,13 @@ public sealed class TelegramUpdateHandler(
             case { Message: { Text: { } text } message }:
                 await HandleTextAsync(message, text, cancellationToken);
                 break;
+            case { Message: { Chat.Type: ChatType.Private, From: { } user } message }
+                when UnreadableTypes.Contains(message.Type):
+                await sender.TrySendAsync(
+                    user.Id,
+                    $"Я розумію лише текст. {await joining.FindNextStepAsync(user.Id, cancellationToken) ?? Help}",
+                    cancellationToken);
+                break;
         }
     }
 
@@ -40,6 +62,10 @@ public sealed class TelegramUpdateHandler(
         if (command?.Name == "connect")
         {
             await groupChats.ConnectAsync(message, command.Argument, cancellationToken);
+        }
+        else if (command?.Name == "join")
+        {
+            await groupChats.ShowJoinButtonAsync(message, cancellationToken);
         }
         else if (command?.Name == "poll")
         {

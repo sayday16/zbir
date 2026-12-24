@@ -12,7 +12,9 @@ internal sealed class JoinRequestConfiguration : IEntityTypeConfiguration<JoinRe
         builder.ToTable("JoinRequests");
         builder.Property(request => request.Id).ValueGeneratedNever();
         builder.Property(request => request.FullName).HasMaxLength(Member.DisplayNameMaxLength);
+        builder.Ignore(request => request.IsSubmitted);
         builder.HasIndex(request => new { request.GroupId, request.TelegramUserId }).IsUnique();
+        builder.HasIndex(request => request.NameConfirmationId).IsUnique();
 
         builder.HasOne<Group>()
             .WithMany()

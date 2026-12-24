@@ -8,8 +8,10 @@ public sealed class PostgresFixture : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine").Build();
 
+    public string ConnectionString => _container.GetConnectionString();
+
     public ZbirDbContext CreateContext() =>
-        new(new DbContextOptionsBuilder<ZbirDbContext>().UseNpgsql(_container.GetConnectionString()).Options);
+        new(new DbContextOptionsBuilder<ZbirDbContext>().UseNpgsql(ConnectionString).Options);
 
     public async Task InitializeAsync()
     {

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Zbir.Api;
+using Zbir.Api.MiniApp;
 using Zbir.Infrastructure;
 using Zbir.Infrastructure.Persistence;
 
@@ -7,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("Zbir"));
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
+builder.Services.AddMiniApp(builder.Configuration["Telegram:Token"]);
 
 var app = builder.Build();
 
@@ -17,6 +19,20 @@ if (args.Contains("migrate"))
     return;
 }
 
-app.MapHealthChecks("/health");
+if (!app.Services.GetRequiredService<InitDataValidator>().IsConfigured)
+{
+    app.Logger.LogWarning("Telegram:Token is not set, nobody can sign in to the Mini App");
+}
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapHealthChecks("/health").AllowAnonymous();
+
+var api = app.MapGroup("/api").RequireAuthorization();
+api.MapGroups();
+api.MapGames();
 
 await app.RunAsync();

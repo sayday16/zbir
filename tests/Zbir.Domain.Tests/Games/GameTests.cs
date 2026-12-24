@@ -62,6 +62,28 @@ public class GameTests
     }
 
     [Fact]
+    public void SetTeams_FewerTeams_MovesListedPlayersAndRemovesOthers()
+    {
+        var evening = new Evening(teamCount: 4, playersPerTeam: 1);
+        var firstTeam = evening.Team(1);
+        Member[] players = [evening.Player(4), evening.Player(1), evening.Player(2)];
+
+        evening.Game.SetTeams([[players[0]], [players[1]], [players[2]]]);
+
+        Assert.Equal(3, evening.Game.Teams.Count);
+        Assert.Same(firstTeam, evening.Team(1));
+        Assert.Equal(
+            [
+                (players[0].Id, firstTeam.Id),
+                (players[1].Id, evening.Team(2).Id),
+                (players[2].Id, evening.Team(3).Id)
+            ],
+            evening.Game.Players
+                .Select(player => (player.MemberId, player.TeamId))
+                .OrderBy(player => evening.Game.Teams.Single(team => team.Id == player.TeamId).Number));
+    }
+
+    [Fact]
     public void AssignPlayer_AlreadyInAnotherTeam_MovesPlayer()
     {
         var evening = new Evening();

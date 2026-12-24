@@ -57,6 +57,12 @@ internal sealed class TelegramScenario(PostgresFixture postgres) : IAsyncDisposa
 
     public async Task JoinAsync(long userId, string name)
     {
+        await EnterNameAsync(userId, name);
+        await PressAsync(userId, "Так, правильно");
+    }
+
+    public async Task EnterNameAsync(long userId, string name)
+    {
         await WriteAsync(userId, $"/start join_{Group.Id:N}");
         await WriteAsync(userId, name);
     }
@@ -67,24 +73,32 @@ internal sealed class TelegramScenario(PostgresFixture postgres) : IAsyncDisposa
     public Task WriteToGroupAsync(long userId, string text) =>
         HandleAsync(new Update { Message = CreateMessage(ChatId, userId, ChatType.Supergroup, text) });
 
-    public Task PressAsync(long userId, string buttonText)
+    public Task SendAsync(long userId, Message content)
     {
-        var button = Bot.Messages
+        content.Chat = new Chat { Id = userId, Type = ChatType.Private };
+        content.From = CreateUser(userId);
+
+        return HandleAsync(new Update { Message = content });
+    }
+
+    public Task PressAsync(long userId, string buttonText) => PressAsync(userId, FindButton(buttonText));
+
+    public Task PressAsync(long userId, InlineKeyboardButton button) => HandleAsync(new Update
+    {
+        CallbackQuery = new CallbackQuery
+        {
+            Id = "query",
+            From = CreateUser(userId),
+            Data = button.CallbackData
+        }
+    });
+
+    public InlineKeyboardButton FindButton(string text) =>
+        Bot.Messages
             .Select(message => message.ReplyMarkup)
             .OfType<InlineKeyboardMarkup>()
             .SelectMany(markup => markup.InlineKeyboard.SelectMany(row => row))
-            .Last(button => button.Text == buttonText);
-
-        return HandleAsync(new Update
-        {
-            CallbackQuery = new CallbackQuery
-            {
-                Id = "query",
-                From = CreateUser(userId),
-                Data = button.CallbackData
-            }
-        });
-    }
+            .Last(button => button.Text == text);
 
     public Task VoteAsync(long userId, params int[] options) => HandleAsync(new Update
     {

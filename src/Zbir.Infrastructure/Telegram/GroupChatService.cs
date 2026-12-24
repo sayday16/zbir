@@ -54,6 +54,27 @@ public sealed class GroupChatService(ZbirDbContext dbContext, BotSender sender, 
             await sender.CreateJoinButtonAsync(group.Id, cancellationToken));
     }
 
+    public async Task ShowJoinButtonAsync(Message message, CancellationToken cancellationToken)
+    {
+        var group = await dbContext.Groups.AsNoTracking()
+            .SingleOrDefaultAsync(group => group.TelegramChatId == message.Chat.Id, cancellationToken);
+
+        if (group is null)
+        {
+            await sender.TrySendAsync(
+                message.Chat.Id,
+                "Напиши цю команду в чаті підключеної групи.",
+                cancellationToken);
+            return;
+        }
+
+        await sender.TrySendAsync(
+            message.Chat.Id,
+            "Ще не в списку? Натисни кнопку й напиши боту ім'я та прізвище.",
+            cancellationToken,
+            await sender.CreateJoinButtonAsync(group.Id, cancellationToken));
+    }
+
     public async Task MoveAsync(long oldChatId, long newChatId, CancellationToken cancellationToken)
     {
         var group = await dbContext.Groups
