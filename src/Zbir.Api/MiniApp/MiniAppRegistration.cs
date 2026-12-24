@@ -14,6 +14,7 @@ internal static class MiniAppRegistration
             .AddGames()
             .AddProblemDetails()
             .AddExceptionHandler<GameExceptionHandler>()
+            .Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false)
             .ConfigureHttpJsonOptions(options =>
             {
                 options.SerializerOptions.Converters.Add(

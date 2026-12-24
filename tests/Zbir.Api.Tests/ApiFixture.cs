@@ -22,9 +22,14 @@ public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
         await Postgres.DisposeAsync();
     }
 
-    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    protected override void ConfigureWebHost(IWebHostBuilder builder) => Configure(builder, "Testing");
+
+    public WebApplicationFactory<Program> WithEnvironment(string environment) =>
+        WithWebHostBuilder(builder => Configure(builder, environment));
+
+    private void Configure(IWebHostBuilder builder, string environment)
     {
-        builder.UseEnvironment("Testing");
+        builder.UseEnvironment(environment);
         builder.UseSetting("ConnectionStrings:Zbir", Postgres.ConnectionString);
         builder.UseSetting("Telegram:Token", SignedInitData.BotToken);
         builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(Time));

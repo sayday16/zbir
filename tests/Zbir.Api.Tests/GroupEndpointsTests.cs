@@ -28,6 +28,20 @@ public class GroupEndpointsTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task InvalidBody_InDevelopment_IsBadRequest()
+    {
+        await using var development = api.WithEnvironment("Development");
+        var client = development.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "tma",
+            SignedInitData.Create(ApiScenario.NewTelegramId(), ApiFixture.Now));
+
+        var response = await client.PutAsJsonAsync($"/api/games/{Guid.NewGuid()}/teams", new { });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Groups_Member_SeesOnlyOwnGroup()
     {
         var scenario = new ApiScenario(api);
