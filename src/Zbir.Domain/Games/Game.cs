@@ -4,7 +4,7 @@ namespace Zbir.Domain.Games;
 
 public sealed class Game
 {
-    public const int MinTeams = 3;
+    public const int MinTeams = 2;
     public const int MaxTeams = 4;
     public const int MaxSizeGapAfterMove = 2;
 
@@ -18,6 +18,7 @@ public sealed class Game
         GroupId = groupId;
         StartsAt = startsAt;
         CreatedAt = createdAt;
+        Format = MatchFormat.Default;
     }
 
     public Guid Id { get; private set; }
@@ -28,20 +29,45 @@ public sealed class Game
 
     public DateTimeOffset CreatedAt { get; private set; }
 
+    public MatchFormat Format { get; private set; }
+
+    public bool HasOwnFormat { get; private set; }
+
     public IReadOnlyCollection<Attendance> Attendances => _attendances;
 
     public IReadOnlyCollection<Team> Teams => _teams;
 
     public IReadOnlyCollection<TeamPlayer> Players => _players;
 
-    public static Game Create(Guid groupId, DateTimeOffset startsAt, DateTimeOffset createdAt)
+    public static Game Create(
+        Guid groupId,
+        DateTimeOffset startsAt,
+        DateTimeOffset createdAt,
+        MatchFormat? format = null)
     {
         if (groupId == Guid.Empty)
         {
             throw new ArgumentException("Group id is required.", nameof(groupId));
         }
 
-        return new Game(Guid.CreateVersion7(), groupId, startsAt.ToUniversalTime(), createdAt.ToUniversalTime());
+        return new Game(Guid.CreateVersion7(), groupId, startsAt.ToUniversalTime(), createdAt.ToUniversalTime())
+        {
+            Format = format ?? MatchFormat.Default
+        };
+    }
+
+    public void SetOwnFormat(MatchFormat format)
+    {
+        Format = format;
+        HasOwnFormat = true;
+    }
+
+    public void FollowGroupFormat(MatchFormat format)
+    {
+        if (!HasOwnFormat)
+        {
+            Format = format;
+        }
     }
 
     public void ConfirmAttendance(Member member, DateTimeOffset confirmedAt)
@@ -147,7 +173,7 @@ public sealed class Game
         _teams.AddRange(Enumerable.Range(firstNumber, lastNumber - firstNumber + 1)
             .Select(number => new Team(Guid.CreateVersion7(), GroupId, Id, number)));
 
-    private static void EnsureSupportedTeamCount(int count)
+    internal static void EnsureSupportedTeamCount(int count)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(count, MinTeams);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(count, MaxTeams);

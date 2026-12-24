@@ -22,7 +22,7 @@ public static class RecorderEligibility
         }
 
         return game.Players.SingleOrDefault(player => player.MemberId == member.Id) is { } player
-            && IsSitting(player, game, matches);
+            && (game.Teams.Count == Game.MinTeams || IsSitting(player, game, matches));
     }
 
     private static bool IsSitting(TeamPlayer player, Game game, IReadOnlyCollection<Match> matches)

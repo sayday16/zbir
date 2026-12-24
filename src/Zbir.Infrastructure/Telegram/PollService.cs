@@ -203,7 +203,7 @@ public sealed class PollService(
 
         if (game is null)
         {
-            game = Game.Create(groupId, gameStartsAt, now);
+            game = Game.Create(groupId, gameStartsAt, now, group.Format);
             dbContext.Games.Add(game);
         }
 

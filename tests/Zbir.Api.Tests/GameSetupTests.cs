@@ -36,6 +36,7 @@ public sealed class GameSetupTests(ApiFixture api) : IAsyncLifetime
         Assert.Equal(Ids(0, 4), state.Teams[2].MemberIds.ToHashSet());
         Assert.Equal(new TeamPair(state.Teams[0].Id, state.Teams[1].Id), state.NextPair);
         Assert.Equal(4, (await SetTeamsAsync([[0, 1], [2, 3], [4, 5], [6, 7]])).Teams.Count);
+        Assert.Equal(2, (await SetTeamsAsync([[0, 1, 2, 3], [4, 5, 6, 7]])).Teams.Count);
     }
 
     [Fact]
@@ -53,7 +54,7 @@ public sealed class GameSetupTests(ApiFixture api) : IAsyncLifetime
     [Fact]
     public async Task Teams_WrongLineups_AreRejected()
     {
-        await AssertTeamsErrorAsync(HttpStatusCode.BadRequest, GameErrors.TeamCount, [Lineup(0), Lineup(1)]);
+        await AssertTeamsErrorAsync(HttpStatusCode.BadRequest, GameErrors.TeamCount, [Lineup(0)]);
         await AssertTeamsErrorAsync(
             HttpStatusCode.BadRequest,
             GameErrors.PlayerInTwoTeams,

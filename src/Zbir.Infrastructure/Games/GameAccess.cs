@@ -14,7 +14,12 @@ public sealed class GameAccess(ZbirDbContext dbContext)
             .Where(group => dbContext.Members.Any(
                 member => member.GroupId == group.Id && member.TelegramUserId == telegramUserId))
             .OrderBy(group => group.CreatedAt)
-            .Select(group => new GroupSummary(group.Id, group.Name, group.OrganizerTelegramId == telegramUserId))
+            .Select(group => new GroupSummary(
+                group.Id,
+                group.Name,
+                group.OrganizerTelegramId == telegramUserId,
+                new MatchFormatState(group.Format.Minutes, group.Format.GoalLimit, group.Format.PlayersOnField),
+                group.TeamCount))
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<GameSummary>> GetGamesAsync(

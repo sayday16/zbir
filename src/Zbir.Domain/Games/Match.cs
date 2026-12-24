@@ -2,10 +2,7 @@ namespace Zbir.Domain.Games;
 
 public sealed class Match
 {
-    public const int GoalsToWin = 2;
     public const int OpeningNumber = 1;
-
-    public static readonly TimeSpan RegularTime = TimeSpan.FromMinutes(7);
 
     private readonly List<MatchPlayer> _players = [];
     private readonly List<Goal> _goals = [];
@@ -30,6 +27,7 @@ public sealed class Match
         StartedAt = startedAt;
         Duration = duration;
         IsFinished = isFinished;
+        Format = MatchFormat.Default;
     }
 
     public Guid Id { get; private set; }
@@ -50,6 +48,10 @@ public sealed class Match
 
     public bool IsFinished { get; private set; }
 
+    public MatchFormat Format { get; private set; }
+
+    public bool MustHaveWinner { get; private set; }
+
     public IReadOnlyCollection<MatchPlayer> Players => _players;
 
     public IReadOnlyCollection<Goal> Goals => _goals;
@@ -58,9 +60,7 @@ public sealed class Match
 
     public Guid? WinnerTeamId => IsFinished && Score.Winner is { } side ? TeamIdOf(side) : null;
 
-    private bool IsOpening => Number == OpeningNumber;
-
-    private bool IsTiedOpening => IsOpening && Score.IsDraw;
+    private bool NeedsGoldenGoal => MustHaveWinner && Score.IsDraw;
 
     public static Match Start(
         Game game,
@@ -99,9 +99,9 @@ public sealed class Match
         EnsureInProgress();
         ArgumentOutOfRangeException.ThrowIfLessThan(elapsed, TimeSpan.Zero);
 
-        var isGoldenGoal = elapsed >= RegularTime;
+        var isGoldenGoal = elapsed >= Format.RegularTime;
 
-        if (isGoldenGoal && !IsTiedOpening)
+        if (isGoldenGoal && !NeedsGoldenGoal)
         {
             throw new InvalidOperationException("Regular time is over.");
         }
@@ -114,7 +114,7 @@ public sealed class Match
         SideOf(memberId);
         _goals.Add(new Goal(Guid.CreateVersion7(), Id, memberId, GroupId, elapsed));
 
-        if (isGoldenGoal || Score.Highest == GoalsToWin)
+        if (isGoldenGoal || Score.Highest == Format.GoalLimit)
         {
             Finish(elapsed);
         }
@@ -124,12 +124,12 @@ public sealed class Match
     {
         EnsureInProgress();
 
-        if (elapsed < RegularTime || IsTiedOpening)
+        if (elapsed < Format.RegularTime || NeedsGoldenGoal)
         {
             return false;
         }
 
-        Finish(RegularTime);
+        Finish(Format.RegularTime);
 
         return true;
     }
@@ -144,7 +144,7 @@ public sealed class Match
         var lastGoal = _goals.MaxBy(goal => goal.Elapsed)!;
         _goals.Remove(lastGoal);
 
-        if (lastGoal.Elapsed == Duration || IsTiedOpening)
+        if (lastGoal.Elapsed == Duration || NeedsGoldenGoal)
         {
             Duration = null;
             IsFinished = false;
@@ -187,7 +187,11 @@ public sealed class Match
             secondTeam.Id,
             startedAt,
             duration: null,
-            isFinished: false);
+            isFinished: false)
+        {
+            Format = game.Format,
+            MustHaveWinner = number == OpeningNumber && game.Teams.Count > Game.MinTeams
+        };
     }
 
     private static Guid[] LineupOf(Game game, Team team) =>
@@ -246,12 +250,12 @@ public sealed class Match
         var score = CalculateScore(report.Goals.Select(
             goal => firstLineup.Contains(goal.MemberId) ? MatchSide.First : MatchSide.Second));
 
-        if (score.Highest > GoalsToWin || score is { IsDraw: true, Highest: GoalsToWin })
+        if (score.Highest > Format.GoalLimit || score.IsDraw && score.Highest == Format.GoalLimit)
         {
-            throw new ArgumentException("A match ends when one team scores two goals.", nameof(report));
+            throw new ArgumentException("A match ends when one team reaches the goal limit.", nameof(report));
         }
 
-        if (IsOpening && score.IsDraw)
+        if (MustHaveWinner && score.IsDraw)
         {
             throw new ArgumentException("The opening match cannot end in a draw.", nameof(report));
         }
@@ -266,7 +270,7 @@ public sealed class Match
             throw new ArgumentException("Duration must be positive.", nameof(report));
         }
 
-        if (report.Duration > RegularTime && !(IsOpening && score.Difference == 1))
+        if (report.Duration > Format.RegularTime && !(MustHaveWinner && score.Difference == 1))
         {
             throw new ArgumentException("Only a golden goal can extend a match.", nameof(report));
         }

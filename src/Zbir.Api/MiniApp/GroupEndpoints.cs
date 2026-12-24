@@ -23,5 +23,20 @@ internal static class GroupEndpoints
             ChatSummaryService chats,
             CancellationToken cancellationToken) =>
             chats.GetAsync(user.GetTelegramUserId(), groupId, cancellationToken));
+
+        api.MapPut("/groups/{groupId:guid}/format", (
+            Guid groupId,
+            GroupFormatRequest request,
+            ClaimsPrincipal user,
+            FormatService formats,
+            CancellationToken cancellationToken) =>
+            formats.SetForGroupAsync(
+                user.GetTelegramUserId(),
+                groupId,
+                request.Format,
+                request.TeamCount,
+                cancellationToken));
     }
+
+    private sealed record GroupFormatRequest(MatchFormatState Format, int TeamCount);
 }

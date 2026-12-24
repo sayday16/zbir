@@ -5,6 +5,8 @@ namespace Zbir.Domain.Tests.Games;
 
 public class MatchTests
 {
+    private static readonly TimeSpan RegularTime = MatchFormat.Default.RegularTime;
+
     private readonly Evening _evening = new();
 
     [Fact]
@@ -64,7 +66,7 @@ public class MatchTests
     public void ScoreGoal_FinishedMatch_Throws()
     {
         var match = StartMatch(2);
-        match.TryFinishByTime(Match.RegularTime);
+        match.TryFinishByTime(RegularTime);
 
         Assert.Throws<InvalidOperationException>(() => match.ScoreGoal(_evening.Player(1).Id, Minutes(8)));
     }
@@ -84,7 +86,7 @@ public class MatchTests
         var match = StartMatch(2);
 
         Assert.Throws<InvalidOperationException>(
-            () => match.ScoreGoal(_evening.Player(1).Id, Match.RegularTime));
+            () => match.ScoreGoal(_evening.Player(1).Id, RegularTime));
     }
 
     [Fact]
@@ -104,7 +106,7 @@ public class MatchTests
 
         Assert.True(match.TryFinishByTime(Minutes(7.5)));
         Assert.Equal(_evening.Team(2).Id, match.WinnerTeamId);
-        Assert.Equal(Match.RegularTime, match.Duration);
+        Assert.Equal(RegularTime, match.Duration);
     }
 
     [Fact]
@@ -112,7 +114,7 @@ public class MatchTests
     {
         var match = StartMatch(2);
 
-        Assert.True(match.TryFinishByTime(Match.RegularTime));
+        Assert.True(match.TryFinishByTime(RegularTime));
         Assert.Null(match.WinnerTeamId);
     }
 
@@ -121,7 +123,7 @@ public class MatchTests
     {
         var match = StartMatch(1);
 
-        Assert.False(match.TryFinishByTime(Match.RegularTime));
+        Assert.False(match.TryFinishByTime(RegularTime));
         match.ScoreGoal(_evening.Player(2).Id, Minutes(9));
 
         Assert.True(match.IsFinished);
@@ -135,7 +137,7 @@ public class MatchTests
         var match = StartMatch(1);
         match.ScoreGoal(_evening.Player(1).Id, Minutes(1));
 
-        Assert.True(match.TryFinishByTime(Match.RegularTime));
+        Assert.True(match.TryFinishByTime(RegularTime));
     }
 
     [Fact]
@@ -157,7 +159,7 @@ public class MatchTests
     {
         var match = StartMatch(2);
         match.ScoreGoal(_evening.Player(1).Id, Minutes(1));
-        match.TryFinishByTime(Match.RegularTime);
+        match.TryFinishByTime(RegularTime);
 
         match.UndoLastGoal();
 
@@ -170,7 +172,7 @@ public class MatchTests
     {
         var match = StartMatch(1);
         match.ScoreGoal(_evening.Player(1).Id, Minutes(1));
-        match.TryFinishByTime(Match.RegularTime);
+        match.TryFinishByTime(RegularTime);
 
         match.UndoLastGoal();
 
@@ -266,6 +268,34 @@ public class MatchTests
             [new ReportedGoal(scorer.Id)]));
 
         Assert.Equal(_evening.Team(2).Id, match.WinnerTeamId);
+    }
+
+    [Fact]
+    public void LongMatchWithoutGoalLimit_TwoTeams_EndsInDrawByTime()
+    {
+        var evening = new Evening(teamCount: 2, format: new MatchFormat(60, null, 5));
+        var match = Match.Start(evening.Game, 1, evening.Team(1), evening.Team(2), Evening.StartsAt);
+
+        for (var minute = 1; minute <= 6; minute++)
+        {
+            match.ScoreGoal(evening.Player(minute % 2 + 1).Id, Minutes(minute * 9));
+        }
+
+        Assert.False(match.TryFinishByTime(Minutes(59)));
+        Assert.True(match.TryFinishByTime(Minutes(60)));
+        Assert.Equal((new MatchScore(3, 3), Minutes(60)), (match.Score, match.Duration));
+    }
+
+    [Fact]
+    public void Match_FormatOfGameChangesLater_KeepsOwnFormat()
+    {
+        var match = StartMatch(2);
+        _evening.Game.SetOwnFormat(new MatchFormat(10, 5, 5));
+
+        match.ScoreGoal(_evening.Player(1).Id, Minutes(1));
+        match.ScoreGoal(_evening.Player(1).Id, Minutes(2));
+
+        Assert.True(match.IsFinished);
     }
 
     [Fact]

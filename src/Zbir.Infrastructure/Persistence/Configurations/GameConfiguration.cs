@@ -10,6 +10,7 @@ internal sealed class GameConfiguration : IEntityTypeConfiguration<Game>
     public void Configure(EntityTypeBuilder<Game> builder)
     {
         builder.Property(game => game.Id).ValueGeneratedNever();
+        builder.HasMatchFormat(game => game.Format);
 
         builder.HasOne<Group>()
             .WithMany()

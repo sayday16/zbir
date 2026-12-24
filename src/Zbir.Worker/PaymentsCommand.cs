@@ -105,7 +105,8 @@ public sealed class PaymentsCommand(
                 var game = Game.Create(
                     Guid.Parse(groupId),
                     ParseKyivTime(startsAt, "yyyy-MM-ddTHH:mm"),
-                    timeProvider.GetUtcNow());
+                    timeProvider.GetUtcNow(),
+                    (await FindGroupAsync(groupId)).Format);
                 await SaveAsync(game);
                 Console.WriteLine($"Game: {game.Id}");
                 break;

@@ -9,9 +9,9 @@ internal sealed class Evening
 
     private readonly Dictionary<Guid, List<Member>> _lineups = [];
 
-    public Evening(int teamCount = 4, int playersPerTeam = 5)
+    public Evening(int teamCount = 4, int playersPerTeam = 5, MatchFormat? format = null)
     {
-        Game = Game.Create(Guid.NewGuid(), StartsAt, StartsAt);
+        Game = Game.Create(Guid.NewGuid(), StartsAt, StartsAt, format);
         Game.FormTeams(teamCount);
 
         foreach (var team in Game.Teams)

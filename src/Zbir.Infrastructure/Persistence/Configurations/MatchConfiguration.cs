@@ -11,6 +11,7 @@ internal sealed class MatchConfiguration : IEntityTypeConfiguration<Match>
         builder.ToTable("Matches", table => table.HasCheckConstraint(
             "CK_Matches_DifferentTeams",
             "\"FirstTeamId\" <> \"SecondTeamId\""));
+        builder.HasMatchFormat(match => match.Format);
         builder.Property(match => match.Id).ValueGeneratedNever();
         builder.HasIndex(match => new { match.GameId, match.Number }).IsUnique();
         builder.HasIndex(match => match.GameId)

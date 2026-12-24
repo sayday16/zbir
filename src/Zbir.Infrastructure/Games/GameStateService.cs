@@ -28,6 +28,8 @@ public sealed class GameStateService(ZbirDbContext dbContext, TimeProvider timeP
             timeProvider.GetUtcNow(),
             caller.MemberId,
             caller.IsOrganizer,
+            MatchFormatState.From(game.Format),
+            game.Teams.Count > 0 ? game.Teams.Count : group.TeamCount,
             await GetMembersAsync(group, game, matches, attendedIds, cancellationToken),
             GetTeams(game),
             [.. matches.Select(GetMatch)],
@@ -146,7 +148,9 @@ public sealed class GameStateService(ZbirDbContext dbContext, TimeProvider timeP
         match.StartedAt,
         ToMilliseconds(match.Duration),
         match.IsFinished,
-        match.WinnerTeamId);
+        match.WinnerTeamId,
+        MatchFormatState.From(match.Format),
+        match.MustHaveWinner);
 
     private static IReadOnlyList<Guid> GetLineup(Match match, MatchSide side) =>
         [.. match.Players.Where(player => player.Side == side).Select(player => player.MemberId)];
