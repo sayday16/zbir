@@ -13,5 +13,8 @@ internal sealed class GroupConfiguration : IEntityTypeConfiguration<Group>
             "\"GamePriceKopecks\" > 0"));
         builder.Property(group => group.Id).ValueGeneratedNever();
         builder.Property(group => group.Name).HasMaxLength(Group.NameMaxLength);
+        builder.Property(group => group.ConnectionCode).HasMaxLength(Group.ConnectionCodeMaxLength);
+        builder.HasIndex(group => group.TelegramChatId).IsUnique();
+        builder.HasIndex(group => group.ConnectionCode).IsUnique();
     }
 }

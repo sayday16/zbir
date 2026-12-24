@@ -60,10 +60,11 @@ public sealed class PersonName
         }
     }
 
+    public bool IsFullName => _hasOnlyLetters && _words.Length >= MinFullNameWords;
+
     public bool IsSameFullName(PersonName other) =>
-        _hasOnlyLetters
+        IsFullName
         && other._hasOnlyLetters
-        && _words.Length >= MinFullNameWords
         && _words.SequenceEqual(other._words, StringComparer.Ordinal);
 
     public bool SharesWordWith(PersonName other) =>

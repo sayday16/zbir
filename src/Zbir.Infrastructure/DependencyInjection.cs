@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Telegram.Bot;
 using Zbir.Infrastructure.Monobank;
 using Zbir.Infrastructure.Payments;
 using Zbir.Infrastructure.Persistence;
+using Zbir.Infrastructure.Telegram;
 
 namespace Zbir.Infrastructure;
 
@@ -28,6 +30,23 @@ public static class DependencyInjection
         services
             .AddTransient<IStatementSource, MonobankStatementSource>()
             .AddScoped<StatementImporter>();
+
+    public static IServiceCollection AddTelegramBot(this IServiceCollection services, string token) =>
+        services
+            .AddSingleton<ITelegramBotClient>(
+                new TelegramBotClient(new TelegramBotClientOptions(token) { RetryCount = 1 }))
+            .AddTelegramServices();
+
+    public static IServiceCollection AddTelegramServices(this IServiceCollection services) =>
+        services
+            .AddSingleton<BotProfile>()
+            .AddSingleton<TelegramUpdateReader>()
+            .AddScoped<BotSender>()
+            .AddScoped<GroupChatService>()
+            .AddScoped<JoinService>()
+            .AddScoped<PollService>()
+            .AddScoped<BalanceService>()
+            .AddScoped<TelegramUpdateHandler>();
 
     public static IServiceCollection AddMonobank(this IServiceCollection services, string? token)
     {

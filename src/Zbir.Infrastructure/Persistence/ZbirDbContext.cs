@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Zbir.Domain.Games;
 using Zbir.Domain.Groups;
+using Zbir.Domain.Joining;
 using Zbir.Domain.Ledger;
 using Zbir.Domain.Payments;
+using Zbir.Domain.Polls;
 
 namespace Zbir.Infrastructure.Persistence;
 
@@ -23,6 +25,14 @@ public sealed class ZbirDbContext(DbContextOptions<ZbirDbContext> options) : DbC
     public DbSet<PayerAlias> PayerAliases => Set<PayerAlias>();
 
     public DbSet<JarConnection> JarConnections => Set<JarConnection>();
+
+    public DbSet<PollSchedule> PollSchedules => Set<PollSchedule>();
+
+    public DbSet<JoinRequest> JoinRequests => Set<JoinRequest>();
+
+    public DbSet<GamePoll> GamePolls => Set<GamePoll>();
+
+    public DbSet<PollVote> PollVotes => Set<PollVote>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ZbirDbContext).Assembly);

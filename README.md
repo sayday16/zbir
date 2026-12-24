@@ -1,8 +1,8 @@
 # Zbir
 
-Zbir helps a futsal group collect money for games and keep match statistics. Players will use it through a Telegram bot and a Telegram Mini App.
+Zbir helps a futsal group collect money for games and keep match statistics. Players use it through a Telegram bot. A Telegram Mini App for recording matches is next.
 
-The project is in progress. It has the skeleton (the solution, the database, containers and CI), a read-only monobank client, the domain model with its tables, and payments: game charges, statement import and payer matching. Payments are managed with worker commands for now. There are no endpoints or screens yet.
+The project is in progress. It has the skeleton (the solution, the database, containers and CI), a read-only monobank client, the domain model with its tables, payments (game charges, statement import and payer matching), and a Telegram bot that registers players, posts the weekly poll and shows debts. Payments are managed with worker commands for now. There are no screens yet.
 
 ## Architecture
 
@@ -15,6 +15,7 @@ flowchart LR
     Infrastructure --> Domain[Zbir.Domain]
     Infrastructure --> Db[(PostgreSQL)]
     Infrastructure --> Monobank[monobank API]
+    Infrastructure --> Telegram[Telegram Bot API]
 ```
 
 | Project | Responsibility |
@@ -22,7 +23,7 @@ flowchart LR
 | `Zbir.Domain` | Business rules, no external dependencies |
 | `Zbir.Infrastructure` | EF Core, migrations and external services |
 | `Zbir.Api` | HTTP endpoints and the `migrate` command |
-| `Zbir.Worker` | Background jobs and the `monobank` and `payments` commands |
+| `Zbir.Worker` | The Telegram bot, background jobs and the `monobank`, `payments` and `telegram` commands |
 
 ## Decisions
 
@@ -40,6 +41,9 @@ flowchart LR
 - **The monobank client waits instead of failing on the rate limit.** The documented limit is one request per 60 seconds, so all requests in a process share one gate. The limit is not stored: after a restart the bank may answer 429, and the client handles it.
 - **Retries are limited to three attempts.** 429, server errors and network errors are retried after `Retry-After` or 60 seconds, whichever is longer. Other errors, such as an invalid token, fail at once.
 - **HTTP logging is off for monobank**, because request addresses contain jar ids.
+- **The bot reads updates with long polling.** It needs no public address. An update is confirmed after it is handled, and it is retried while the database is unavailable.
+- **A poll is reserved in the database before it is sent.** If the result of sending is unknown, the bot does not repeat it and asks the organizer. A poll that was certainly not delivered is sent again.
+- **Telegram accounts are linked with approval.** A player enters a full name and the organizer confirms it, so nobody can claim another person's debt.
 
 ## Match rules
 
@@ -135,6 +139,42 @@ Requirements: .NET 10 SDK, the database from [Run](#run) and the monobank token 
    ```
 
 Run `payments` without arguments to see all commands. Use `cash` only for money that did not go through the jar, otherwise it is counted twice.
+
+## Run the Telegram bot
+
+Requirements: everything from [Manage payments](#manage-payments) and a bot created with [@BotFather](https://t.me/BotFather).
+
+1. Save the bot token to user secrets in PowerShell. The input is hidden:
+
+   ```powershell
+   dotnet user-secrets set "Telegram:Token" ([Net.NetworkCredential]::new('', (Read-Host 'Telegram token' -AsSecureString)).Password) --project src/Zbir.Worker | Out-Null
+   ```
+
+2. Set the weekly poll and the game in Kyiv time, then get a one-time code:
+
+   ```bash
+   dotnet run --project src/Zbir.Worker -- telegram schedule <groupId> Sunday 15:00 Monday 20:00
+   dotnet run --project src/Zbir.Worker -- telegram code <groupId>
+   ```
+
+3. Start the worker:
+
+   ```bash
+   dotnet run --project src/Zbir.Worker
+   ```
+
+4. Add the bot to the group chat and send the printed `/connect` message there. Whoever sends it becomes the organizer.
+5. Every player presses the join button and sends a full name. The organizer approves it in a private chat with the bot.
+
+| Command | Where | Result |
+| --- | --- | --- |
+| `/balance` | Private chat | Debt and the time of the last payment import |
+| `/requests` | Private chat, organizer | Players waiting for approval |
+| `/poll` | Group chat, organizer | The poll for the next game now |
+
+The worker posts a missed poll after it starts again, if the game has not begun. With a monobank token it also imports payments every five minutes. Run only one worker with the same bot token.
+
+For Docker Compose, set `TELEGRAM_TOKEN` and `MONOBANK_TOKEN` in `.env`.
 
 ## Test
 

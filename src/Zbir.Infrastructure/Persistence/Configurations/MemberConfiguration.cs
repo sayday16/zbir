@@ -10,6 +10,7 @@ internal sealed class MemberConfiguration : IEntityTypeConfiguration<Member>
     {
         builder.Property(member => member.Id).ValueGeneratedNever();
         builder.Property(member => member.DisplayName).HasMaxLength(Member.DisplayNameMaxLength);
+        builder.HasIndex(member => new { member.GroupId, member.TelegramUserId }).IsUnique();
 
         builder.HasOne<Group>()
             .WithMany()

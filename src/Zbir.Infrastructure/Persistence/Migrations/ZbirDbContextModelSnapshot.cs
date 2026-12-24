@@ -214,6 +214,13 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ConnectionCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("ConnectionCodeExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -228,7 +235,19 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<long?>("OrganizerTelegramId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("TelegramChatId")
+                        .HasColumnType("bigint");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("ConnectionCode")
+                        .IsUnique();
+
+                    b.HasIndex("TelegramChatId")
+                        .IsUnique();
 
                     b.ToTable("Groups", null, t =>
                         {
@@ -252,9 +271,41 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("GroupId")
                         .HasColumnType("uuid");
 
+                    b.Property<long?>("TelegramUserId")
+                        .HasColumnType("bigint");
+
                     b.HasKey("Id");
 
+                    b.HasIndex("GroupId", "TelegramUserId")
+                        .IsUnique();
+
                     b.ToTable("Members");
+                });
+
+            modelBuilder.Entity("Zbir.Domain.Joining.JoinRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FullName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("TelegramUserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupId", "TelegramUserId")
+                        .IsUnique();
+
+                    b.ToTable("JoinRequests", (string)null);
                 });
 
             modelBuilder.Entity("Zbir.Domain.Ledger.LedgerEntry", b =>
@@ -413,6 +464,83 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                     b.ToTable("PayerAliases", (string)null);
                 });
 
+            modelBuilder.Entity("Zbir.Domain.Polls.GamePoll", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("GameId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TelegramPollId")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TelegramPollId")
+                        .IsUnique();
+
+                    b.HasIndex("GroupId", "GameId")
+                        .IsUnique();
+
+                    b.ToTable("GamePolls", (string)null);
+                });
+
+            modelBuilder.Entity("Zbir.Domain.Polls.PollSchedule", b =>
+                {
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("GameDay")
+                        .HasColumnType("integer");
+
+                    b.Property<TimeOnly>("GameTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<int>("PollDay")
+                        .HasColumnType("integer");
+
+                    b.Property<TimeOnly>("PollTime")
+                        .HasColumnType("time without time zone");
+
+                    b.HasKey("GroupId");
+
+                    b.ToTable("PollSchedules", (string)null);
+                });
+
+            modelBuilder.Entity("Zbir.Domain.Polls.PollVote", b =>
+                {
+                    b.Property<Guid>("GamePollId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("TelegramUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("VotedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("WillCome")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("GamePollId", "TelegramUserId");
+
+                    b.HasIndex("GroupId", "GamePollId");
+
+                    b.ToTable("PollVotes", (string)null);
+                });
+
             modelBuilder.Entity("Zbir.Domain.Games.Attendance", b =>
                 {
                     b.HasOne("Zbir.Domain.Games.Game", null)
@@ -539,6 +667,15 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Zbir.Domain.Joining.JoinRequest", b =>
+                {
+                    b.HasOne("Zbir.Domain.Groups.Group", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Zbir.Domain.Ledger.LedgerEntry", b =>
                 {
                     b.HasOne("Zbir.Domain.Payments.BankTransaction", null)
@@ -600,6 +737,35 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                         .HasForeignKey("GroupId", "MemberId")
                         .HasPrincipalKey("GroupId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Zbir.Domain.Polls.GamePoll", b =>
+                {
+                    b.HasOne("Zbir.Domain.Games.Game", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId", "GameId")
+                        .HasPrincipalKey("GroupId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Zbir.Domain.Polls.PollSchedule", b =>
+                {
+                    b.HasOne("Zbir.Domain.Groups.Group", null)
+                        .WithOne()
+                        .HasForeignKey("Zbir.Domain.Polls.PollSchedule", "GroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Zbir.Domain.Polls.PollVote", b =>
+                {
+                    b.HasOne("Zbir.Domain.Polls.GamePoll", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId", "GamePollId")
+                        .HasPrincipalKey("GroupId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
