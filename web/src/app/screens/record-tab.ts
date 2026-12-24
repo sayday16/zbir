@@ -5,7 +5,7 @@ import { formatElapsed, formatTime } from '../core/format';
 import { Match, Team } from '../core/models';
 import { Telegram } from '../core/telegram';
 import { GameContext } from '../game/game-context';
-import { REGULAR_TIME_MS, latestMatch } from '../game/match-rules';
+import { REGULAR_TIME_MS, latestMatch, undoGoal } from '../game/match-rules';
 import { ScreenLock } from './screen-lock';
 
 type Panel = 'move' | 'handOver';
@@ -140,11 +140,11 @@ type Panel = 'move' | 'handOver';
       }
       @if (recorder().isMine()) {
         @if (recorder().undoableGoal(); as goal) {
-          <button type="button" class="wide" (click)="recorder().undo()">
+          <button type="button" class="wide" (click)="undo()">
             Скасувати гол: {{ context.nameOf(goal.memberId) }}
           </button>
         } @else if (match()) {
-          <button type="button" class="wide" (click)="recorder().cancelStart()">Скасувати початок матчу</button>
+          <button type="button" class="wide" (click)="cancelStart()">Скасувати початок матчу</button>
         }
         <div class="row">
           <button type="button" (click)="panel.set('move')">Перехід гравця</button>
@@ -291,6 +291,50 @@ export class RecordTab {
     const [first, second] = this.pair();
     this.telegram.tap();
     this.recorder().start(first!, second!);
+  }
+
+  protected async undo(): Promise<void> {
+    const latest = this.latest();
+    const goal = this.recorder().undoableGoal();
+
+    if (latest?.isFinished && goal) {
+      const score = `${latest.firstScore}:${latest.secondScore}`;
+      const isConfirmed = await this.confirmation.ask(
+        undoGoal(latest).isFinished
+          ? `Матч ${latest.number} уже завершено ${score}. Скасувати гол (${this.context.nameOf(goal.memberId)})? Рахунок зміниться.`
+          : `Матч ${latest.number} уже завершено ${score}. Скасувати гол (${this.context.nameOf(goal.memberId)}) і продовжити матч?`,
+        'Скасувати гол',
+        true
+      );
+
+      if (!isConfirmed || !this.isUnchanged(latest)) {
+        return;
+      }
+    }
+
+    this.recorder().undo();
+  }
+
+  protected async cancelStart(): Promise<void> {
+    const match = this.match();
+
+    if (
+      match &&
+      (await this.confirmation.ask(`Скасувати початок матчу ${match.number}? Матч буде видалено.`, 'Видалити матч', true)) &&
+      this.isUnchanged(match)
+    ) {
+      this.recorder().cancelStart();
+    }
+  }
+
+  private isUnchanged(match: Match): boolean {
+    const latest = this.latest();
+
+    return (
+      latest?.id === match.id &&
+      latest.isFinished === match.isFinished &&
+      latest.goals.length === match.goals.length
+    );
   }
 
   protected move(memberId: string, teamId: string): void {
