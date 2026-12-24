@@ -22,7 +22,6 @@ public sealed class PollService(
     ILogger<PollService> logger)
 {
     private const int WillComeOption = 0;
-    private const int FirstServerError = 500;
 
     private static readonly string[] DayNames =
         ["неділя", "понеділок", "вівторок", "середа", "четвер", "п'ятниця", "субота"];
@@ -164,7 +163,7 @@ public sealed class PollService(
 
             return PollSendResult.Sent;
         }
-        catch (RequestException exception) when (IsNotDelivered(exception))
+        catch (RequestException exception) when (DeliveryFailure.IsNotDelivered(exception))
         {
             logger.LogWarning("The poll is not delivered: {Reason}", exception.Message);
 
@@ -258,16 +257,6 @@ public sealed class PollService(
                 cancellationToken);
         }
     }
-
-    private static bool IsNotDelivered(RequestException exception) => exception switch
-    {
-        ApiRequestException apiException => apiException.ErrorCode < FirstServerError,
-        { InnerException: HttpRequestException httpException } => httpException.HttpRequestError
-            is HttpRequestError.NameResolutionError
-            or HttpRequestError.ConnectionError
-            or HttpRequestError.SecureConnectionError,
-        _ => false
-    };
 
     private static string FormatQuestion(DateTimeOffset gameStartsAt)
     {

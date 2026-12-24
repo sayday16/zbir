@@ -1,0 +1,15 @@
+using Zbir.Infrastructure.Telegram;
+
+namespace Zbir.Worker;
+
+public sealed class RemindersJob(
+    IServiceScopeFactory scopeFactory,
+    TimeProvider timeProvider,
+    ILogger<RemindersJob> logger)
+    : RepeatingJob(scopeFactory, timeProvider, logger, Interval)
+{
+    private static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
+
+    protected override Task RunOnceAsync(IServiceProvider services, CancellationToken cancellationToken) =>
+        services.GetRequiredService<ReminderService>().SendDueAsync(cancellationToken);
+}

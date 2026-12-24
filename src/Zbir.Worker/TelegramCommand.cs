@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 using Telegram.Bot.Exceptions;
 using Zbir.Domain.Groups;
 using Zbir.Domain.Polls;
+using Zbir.Domain.Reminders;
+using Zbir.Infrastructure.Monobank;
 using Zbir.Infrastructure.Persistence;
 using Zbir.Infrastructure.Telegram;
 
@@ -12,6 +14,7 @@ namespace Zbir.Worker;
 
 public sealed class TelegramCommand(
     ZbirDbContext dbContext,
+    MonobankClient monobank,
     TimeProvider timeProvider,
     BotProfile? profile = null)
 {
@@ -21,6 +24,8 @@ public sealed class TelegramCommand(
         Usage:
           telegram code <groupId>
           telegram schedule <groupId> <poll day> <HH:mm> <game day> <HH:mm>
+          telegram reminders <groupId> <day> <HH:mm>
+          telegram reminders <groupId> off
         """;
 
     public async Task<int> RunAsync(string[] args)
@@ -56,6 +61,14 @@ public sealed class TelegramCommand(
                     parsedPollTime,
                     parsedGameDay,
                     parsedGameTime);
+            case ["reminders", var id, "off"] when Guid.TryParse(id, out var groupId):
+                return await TurnRemindersOffAsync(groupId);
+            case ["reminders", var id, var day, var time]
+                when Guid.TryParse(id, out var groupId)
+                    && TryParseDay(day, out var parsedDay)
+                    && TryParseTime(time, out var parsedTime)
+                    && parsedTime < ReminderSchedule.EndTime:
+                return await SetRemindersAsync(groupId, parsedDay, parsedTime);
             default:
                 Console.Error.WriteLine(Usage);
                 return 2;
@@ -111,6 +124,65 @@ public sealed class TelegramCommand(
         Console.WriteLine("Schedule is saved.");
 
         return 0;
+    }
+
+    private async Task<int> SetRemindersAsync(Guid groupId, DayOfWeek day, TimeOnly time)
+    {
+        if (await FindGroupAsync(groupId) is null)
+        {
+            return 1;
+        }
+
+        await UpdatePaymentUrlAsync(groupId);
+        var now = timeProvider.GetUtcNow();
+        var schedule = await dbContext.ReminderSchedules
+            .SingleOrDefaultAsync(schedule => schedule.GroupId == groupId);
+
+        if (schedule is null)
+        {
+            dbContext.ReminderSchedules.Add(ReminderSchedule.Create(groupId, day, time, now));
+        }
+        else
+        {
+            schedule.Change(day, time, now);
+        }
+
+        await dbContext.SaveChangesAsync();
+        Console.WriteLine($"Reminders are on: {day} {time:HH\\:mm}, Kyiv time.");
+
+        return 0;
+    }
+
+    private async Task<int> TurnRemindersOffAsync(Guid groupId)
+    {
+        await dbContext.ReminderSchedules.Where(schedule => schedule.GroupId == groupId).ExecuteDeleteAsync();
+        Console.WriteLine("Reminders are off.");
+
+        return 0;
+    }
+
+    private async Task UpdatePaymentUrlAsync(Guid groupId)
+    {
+        var connection = await dbContext.JarConnections.SingleOrDefaultAsync(jar => jar.GroupId == groupId);
+
+        if (connection is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var jars = await monobank.GetJarsAsync();
+            connection.SetPaymentUrl(jars.SingleOrDefault(jar => jar.Id == connection.JarId)?.PaymentUrl);
+        }
+        catch (MonobankException exception)
+        {
+            Console.Error.WriteLine(exception.Message);
+        }
+
+        Console.WriteLine(connection.PaymentUrl is null
+            ? "The jar link is unknown, reminders will not contain it."
+            : "Reminders will contain the jar link.");
     }
 
     private async Task<Group?> FindGroupAsync(Guid groupId)

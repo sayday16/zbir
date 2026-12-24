@@ -31,6 +31,8 @@ internal sealed class FakeBot : ITelegramBotClient
 
     public Exception? MessageFailure { get; set; }
 
+    public Dictionary<long, Exception> MessageFailures { get; } = [];
+
     public Exception? ChatFailure { get; set; }
 
     public int ChatPeople { get; set; }
@@ -54,6 +56,9 @@ internal sealed class FakeBot : ITelegramBotClient
     public IReadOnlyList<SendPollRequest> PollsIn(long chatId) =>
         [.. _requests.OfType<SendPollRequest>().Where(poll => poll.ChatId.Identifier == chatId)];
 
+    public IReadOnlyList<string> TextsTo(long chatId) =>
+        [.. Messages.Where(message => message.ChatId?.Identifier == chatId).Select(message => message.Text)];
+
     public SendMessageRequest LastMessageTo(long chatId) =>
         Messages.Last(message => message.ChatId?.Identifier == chatId);
 
@@ -70,6 +75,7 @@ internal sealed class FakeBot : ITelegramBotClient
             SendPollRequest when PollFailure is not null => throw PollFailure,
             SendPollRequest poll => new Message { Poll = new Poll { Id = CreatePollId(poll) } },
             SendMessageRequest when MessageFailure is not null => throw MessageFailure,
+            SendMessageRequest message when FindFailure(message) is { } failure => throw failure,
             SendMessageRequest or EditMessageTextRequest => new Message(),
             AnswerCallbackQueryRequest => true,
             GetChatMemberCountRequest when ChatFailure is not null => throw ChatFailure,
@@ -79,6 +85,9 @@ internal sealed class FakeBot : ITelegramBotClient
 
         return Task.FromResult((TResponse)response);
     }
+
+    private Exception? FindFailure(SendMessageRequest message) =>
+        MessageFailures.GetValueOrDefault(message.ChatId?.Identifier ?? 0);
 
     private string CreatePollId(SendPollRequest poll) =>
         _pollIds[poll.ChatId.Identifier!.Value] = $"poll-{Guid.NewGuid()}";
