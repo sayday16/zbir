@@ -58,16 +58,39 @@ public sealed class Game
 
     public void FormTeams(int count)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(count, MinTeams);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, MaxTeams);
+        EnsureSupportedTeamCount(count);
 
         if (_teams.Count > 0)
         {
             throw new InvalidOperationException("Teams are already formed.");
         }
 
-        _teams.AddRange(Enumerable.Range(1, count)
-            .Select(number => new Team(Guid.CreateVersion7(), GroupId, Id, number)));
+        AddTeams(1, count);
+    }
+
+    public void SetTeams(IReadOnlyList<IReadOnlyCollection<Member>> lineups)
+    {
+        if (_teams.Count == 0)
+        {
+            FormTeams(lineups.Count);
+        }
+        else if (_teams.Count != lineups.Count)
+        {
+            ChangeTeamCount(lineups.Count);
+        }
+
+        var memberIds = lineups.SelectMany(lineup => lineup).Select(member => member.Id).ToHashSet();
+        _players.RemoveAll(player => !memberIds.Contains(player.MemberId));
+
+        foreach (var (index, lineup) in lineups.Index())
+        {
+            var team = _teams.Single(team => team.Number == index + 1);
+
+            foreach (var member in lineup)
+            {
+                AssignPlayer(member, team);
+            }
+        }
     }
 
     public void AssignPlayer(Member member, Team team)
@@ -89,6 +112,23 @@ public sealed class Game
 
     public void RemovePlayer(Guid memberId) =>
         _players.RemoveAll(player => player.MemberId == memberId);
+
+    private void ChangeTeamCount(int count)
+    {
+        EnsureSupportedTeamCount(count);
+        _teams.RemoveAll(team => team.Number > count);
+        AddTeams(_teams.Count + 1, count);
+    }
+
+    private void AddTeams(int firstNumber, int lastNumber) =>
+        _teams.AddRange(Enumerable.Range(firstNumber, lastNumber - firstNumber + 1)
+            .Select(number => new Team(Guid.CreateVersion7(), GroupId, Id, number)));
+
+    private static void EnsureSupportedTeamCount(int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, MinTeams);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, MaxTeams);
+    }
 
     private void EnsureSameGroup(Member member)
     {

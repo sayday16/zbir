@@ -30,6 +30,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapHealthChecks("/health").AllowAnonymous();
-app.MapGroup("/api").RequireAuthorization().MapGroups();
+
+var api = app.MapGroup("/api").RequireAuthorization();
+api.MapGroups();
+api.MapGames();
 
 await app.RunAsync();

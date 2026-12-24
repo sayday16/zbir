@@ -1,0 +1,114 @@
+using System.Data;
+using Microsoft.EntityFrameworkCore;
+using Zbir.Domain.Games;
+using Zbir.Infrastructure.Persistence;
+
+namespace Zbir.Infrastructure.Games;
+
+public sealed class GameStateService(ZbirDbContext dbContext, TimeProvider timeProvider)
+{
+    public async Task<GameState> GetAsync(GameCaller caller, CancellationToken cancellationToken)
+    {
+        dbContext.ChangeTracker.Clear();
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(
+            IsolationLevel.RepeatableRead,
+            cancellationToken);
+        var game = await dbContext.LoadGameAsync(caller.GameId, cancellationToken);
+        var matches = await dbContext.LoadMatchesAsync(caller.GameId, cancellationToken);
+        var attendedIds = game.Attendances.Select(attendance => attendance.MemberId).ToHashSet();
+
+        return new GameState(
+            game.Id,
+            game.GroupId,
+            game.StartsAt,
+            timeProvider.GetUtcNow(),
+            caller.MemberId,
+            caller.IsOrganizer,
+            await GetMembersAsync(game, attendedIds, cancellationToken),
+            GetTeams(game),
+            [.. matches.Select(GetMatch)],
+            GetNextPair(game, matches),
+            await GetPreviousLineupsAsync(game, cancellationToken));
+    }
+
+    private async Task<IReadOnlyList<GameMemberState>> GetMembersAsync(
+        Game game,
+        HashSet<Guid> attendedIds,
+        CancellationToken cancellationToken)
+    {
+        var members = await dbContext.Members.AsNoTracking()
+            .Where(member => member.GroupId == game.GroupId)
+            .OrderBy(member => member.DisplayName)
+            .ToListAsync(cancellationToken);
+        var votes = await dbContext.PollVotes
+            .Where(vote => dbContext.GamePolls.Any(
+                poll => poll.Id == vote.GamePollId && poll.GroupId == game.GroupId && poll.GameId == game.Id))
+            .ToDictionaryAsync(vote => vote.TelegramUserId, vote => vote.WillCome, cancellationToken);
+
+        return
+        [
+            .. members.Select(member => new GameMemberState(
+                member.Id,
+                member.DisplayName,
+                member.TelegramUserId is { } userId && votes.TryGetValue(userId, out var willCome) ? willCome : null,
+                attendedIds.Contains(member.Id)))
+        ];
+    }
+
+    private async Task<IReadOnlyList<IReadOnlyList<Guid>>> GetPreviousLineupsAsync(
+        Game game,
+        CancellationToken cancellationToken)
+    {
+        var previousGame = await dbContext.Games.AsNoTracking()
+            .Include(previous => previous.Teams)
+            .Include(previous => previous.Players)
+            .Where(previous => previous.GroupId == game.GroupId
+                && previous.StartsAt < game.StartsAt
+                && previous.Players.Any())
+            .OrderByDescending(previous => previous.StartsAt)
+            .ThenBy(previous => previous.Id)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return previousGame is null ? [] : [.. GetTeams(previousGame).Select(team => team.MemberIds)];
+    }
+
+    private static IReadOnlyList<TeamState> GetTeams(Game game) =>
+    [
+        .. game.Teams
+            .OrderBy(team => team.Number)
+            .Select(team => new TeamState(
+                team.Id,
+                team.Number,
+                [.. game.Players.Where(player => player.TeamId == team.Id).Select(player => player.MemberId)]))
+    ];
+
+    private static TeamPair? GetNextPair(Game game, IReadOnlyCollection<Match> matches) =>
+        matches.All(match => match.IsFinished) && TeamRotation.NextPair(game.Teams, matches) is var (first, second)
+            ? new TeamPair(first.Id, second.Id)
+            : null;
+
+    private static MatchState GetMatch(Match match) => new(
+        match.Id,
+        match.Number,
+        match.FirstTeamId,
+        match.SecondTeamId,
+        GetLineup(match, MatchSide.First),
+        GetLineup(match, MatchSide.Second),
+        [
+            .. match.Goals
+                .OrderBy(goal => goal.Elapsed)
+                .Select(goal => new GoalState(goal.MemberId, ToMilliseconds(goal.Elapsed)))
+        ],
+        match.Score.First,
+        match.Score.Second,
+        match.StartedAt,
+        ToMilliseconds(match.Duration),
+        match.IsFinished,
+        match.WinnerTeamId);
+
+    private static IReadOnlyList<Guid> GetLineup(Match match, MatchSide side) =>
+        [.. match.Players.Where(player => player.Side == side).Select(player => player.MemberId)];
+
+    private static long? ToMilliseconds(TimeSpan? time) => (long?)time?.TotalMilliseconds;
+}
