@@ -1,6 +1,7 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Zbir.Domain.Games;
+using Zbir.Domain.Groups;
 using Zbir.Domain.Recording;
 using Zbir.Infrastructure.Persistence;
 
@@ -27,7 +28,7 @@ public sealed class GameStateService(ZbirDbContext dbContext, TimeProvider timeP
             timeProvider.GetUtcNow(),
             caller.MemberId,
             caller.IsOrganizer,
-            await GetMembersAsync(game, attendedIds, cancellationToken),
+            await GetMembersAsync(group, game, matches, attendedIds, cancellationToken),
             GetTeams(game),
             [.. matches.Select(GetMatch)],
             GetNextPair(game, matches),
@@ -69,7 +70,9 @@ public sealed class GameStateService(ZbirDbContext dbContext, TimeProvider timeP
             cancellationToken);
 
     private async Task<IReadOnlyList<GameMemberState>> GetMembersAsync(
+        Group group,
         Game game,
+        IReadOnlyCollection<Match> matches,
         HashSet<Guid> attendedIds,
         CancellationToken cancellationToken)
     {
@@ -88,7 +91,8 @@ public sealed class GameStateService(ZbirDbContext dbContext, TimeProvider timeP
                 member.Id,
                 member.DisplayName,
                 member.TelegramUserId is { } userId && votes.TryGetValue(userId, out var willCome) ? willCome : null,
-                attendedIds.Contains(member.Id)))
+                attendedIds.Contains(member.Id),
+                RecorderEligibility.CanRecord(member, group, game, matches)))
         ];
     }
 

@@ -34,7 +34,9 @@ public static class DependencyInjection
             .AddScoped<GameStateService>()
             .AddScoped<MatchReportService>()
             .AddScoped<RecordingService>()
-            .AddScoped<LateActionService>();
+            .AddScoped<LateActionService>()
+            .AddScoped<ChatSummaryService>()
+            .AddSingleton<ChatPeopleCounter>();
 
     public static IServiceCollection AddMonobankImport(this IServiceCollection services) =>
         services
@@ -43,9 +45,12 @@ public static class DependencyInjection
 
     public static IServiceCollection AddTelegramBot(this IServiceCollection services, string token) =>
         services
-            .AddSingleton<ITelegramBotClient>(
-                new TelegramBotClient(new TelegramBotClientOptions(token) { RetryCount = 1 }))
+            .AddTelegramClient(token)
             .AddTelegramServices();
+
+    public static IServiceCollection AddTelegramClient(this IServiceCollection services, string token) =>
+        services.AddSingleton<ITelegramBotClient>(
+            _ => new TelegramBotClient(new TelegramBotClientOptions(token) { RetryCount = 1 }));
 
     public static IServiceCollection AddTelegramServices(this IServiceCollection services) =>
         services

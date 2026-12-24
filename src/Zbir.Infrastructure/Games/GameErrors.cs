@@ -8,6 +8,7 @@ public static class GameErrors
     public const string TeamNotFound = "team_not_found";
     public const string TeamCount = "team_count";
     public const string PlayerInTwoTeams = "player_in_two_teams";
+    public const string TeamBalance = "team_balance";
     public const string TeamsInUse = "teams_in_use";
     public const string GameNotStarted = "game_not_started";
     public const string MatchNotFound = "match_not_found";

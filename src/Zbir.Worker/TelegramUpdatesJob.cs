@@ -7,6 +7,7 @@ namespace Zbir.Worker;
 public sealed class TelegramUpdatesJob(
     IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
+    IConfiguration configuration,
     ILogger<TelegramUpdatesJob> logger)
     : RepeatingJob(scopeFactory, timeProvider, logger, RetryDelay)
 {
@@ -39,11 +40,25 @@ public sealed class TelegramUpdatesJob(
             GroupAdminCommands,
             new BotCommandScopeAllChatAdministrators(),
             cancellationToken: cancellationToken);
+        await ShowMiniAppButtonAsync(bot, cancellationToken);
         logger.LogInformation("The Telegram bot is connected");
 
         while (true)
         {
             await reader.ReadAsync(cancellationToken);
         }
+    }
+
+    private async Task ShowMiniAppButtonAsync(ITelegramBotClient bot, CancellationToken cancellationToken)
+    {
+        if (configuration["MiniApp:Url"] is not { Length: > 0 } url)
+        {
+            logger.LogWarning("MiniApp:Url is not set, the bot does not show the Mini App button");
+            return;
+        }
+
+        await bot.SetChatMenuButton(
+            menuButton: new MenuButtonWebApp { Text = "Гра", WebApp = new WebAppInfo(url) },
+            cancellationToken: cancellationToken);
     }
 }

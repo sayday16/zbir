@@ -350,3 +350,7 @@ $RECYCLE.BIN/
 *.swp
 
 .env
+
+web/node_modules/
+web/.angular/
+src/Zbir.Api/wwwroot/

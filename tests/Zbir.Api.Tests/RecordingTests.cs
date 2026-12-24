@@ -168,6 +168,22 @@ public sealed class RecordingTests(ApiFixture api) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Submit_MoveThatEmptiesTeam_IsRejected()
+    {
+        var recorder = _evening.Player(3);
+        var sessionId = await TakeAsync(recorder);
+
+        var response = await SubmitAsync(
+            recorder,
+            sessionId,
+            new MovePlayerAction(Guid.NewGuid(), _evening.Player(1, 1).Id, _evening.TeamId(2)),
+            new MovePlayerAction(Guid.NewGuid(), _evening.Player(1, 2).Id, _evening.TeamId(2)));
+
+        Assert.Equal([null, GameErrors.TeamBalance], response.Results.Select(result => result.Reason));
+        Assert.Equal([_evening.Player(1, 2).Id], response.State.Teams[0].MemberIds);
+    }
+
+    [Fact]
     public async Task Submit_PhoneClockAhead_UsesServerTime()
     {
         var recorder = _evening.Player(3);

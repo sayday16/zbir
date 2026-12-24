@@ -16,5 +16,12 @@ internal static class GroupEndpoints
             GameAccess access,
             CancellationToken cancellationToken) =>
             access.GetGamesAsync(user.GetTelegramUserId(), groupId, cancellationToken));
+
+        api.MapGet("/groups/{groupId:guid}/chat", (
+            Guid groupId,
+            ClaimsPrincipal user,
+            ChatSummaryService chats,
+            CancellationToken cancellationToken) =>
+            chats.GetAsync(user.GetTelegramUserId(), groupId, cancellationToken));
     }
 }

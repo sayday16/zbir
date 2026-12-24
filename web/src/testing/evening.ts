@@ -1,0 +1,45 @@
+import { GameState, Match } from '../app/core/models';
+
+export const SESSION = 'session-1';
+export const START = Date.parse('2026-01-19T18:00:00Z');
+
+export function createGame(changes: Partial<GameState> = {}): GameState {
+  const ids = ['a1', 'a2', 'b1', 'b2', 'c1', 'c2'];
+
+  return {
+    id: 'game',
+    groupId: 'group',
+    startsAt: new Date(START).toISOString(),
+    serverTime: new Date(Date.now()).toISOString(),
+    myMemberId: 'c1',
+    isOrganizer: false,
+    members: ids.map(id => ({ id, name: `Гравець ${id}`, willCome: true, hasAttended: false, canRecord: true })),
+    teams: ['a', 'b', 'c'].map((id, index) => ({ id, number: index + 1, memberIds: [`${id}1`, `${id}2`] })),
+    matches: [],
+    nextPair: { firstTeamId: 'a', secondTeamId: 'b' },
+    recording: { memberId: 'c1', startedAt: '', lastActionAt: null, mySessionId: SESSION },
+    canRecord: true,
+    lateActionCount: 0,
+    previousLineups: [],
+    ...changes
+  };
+}
+
+export function createMatch(changes: Partial<Match> = {}): Match {
+  return {
+    id: 'match',
+    number: 2,
+    firstTeamId: 'a',
+    secondTeamId: 'b',
+    firstLineup: ['a1', 'a2'],
+    secondLineup: ['b1', 'b2'],
+    goals: [],
+    firstScore: 0,
+    secondScore: 0,
+    startedAt: new Date(START).toISOString(),
+    durationMs: null,
+    isFinished: false,
+    winnerTeamId: null,
+    ...changes
+  };
+}

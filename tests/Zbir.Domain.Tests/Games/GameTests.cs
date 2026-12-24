@@ -56,6 +56,39 @@ public class GameTests
     }
 
     [Fact]
+    public void TryMovePlayer_AllowsSwapButNotEmptyingTeam()
+    {
+        var evening = new Evening();
+        var game = evening.Game;
+
+        Assert.True(game.TryMovePlayer(evening.Player(1, 1), evening.Team(2)));
+        Assert.False(game.TryMovePlayer(evening.Player(1, 2), evening.Team(2)));
+        Assert.True(game.TryMovePlayer(evening.Player(2, 1), evening.Team(1)));
+
+        Assert.Equal(5, game.Players.Count(player => player.TeamId == evening.Team(1).Id));
+        Assert.Equal(5, game.Players.Count(player => player.TeamId == evening.Team(2).Id));
+    }
+
+    [Fact]
+    public void TryMovePlayer_LastPlayer_IsRejected()
+    {
+        var evening = new Evening(playersPerTeam: 1);
+
+        Assert.False(evening.Game.TryMovePlayer(evening.Player(1), evening.Team(2)));
+        Assert.Equal(4, evening.Game.Players.Count);
+    }
+
+    [Fact]
+    public void TryMovePlayer_NewcomerOrSameTeam_IsAllowed()
+    {
+        var evening = new Evening();
+
+        Assert.True(evening.Game.TryMovePlayer(evening.NewMember("Newcomer"), evening.Team(1)));
+        Assert.True(evening.Game.TryMovePlayer(evening.Player(1), evening.Team(1)));
+        Assert.Equal(6, evening.Game.Players.Count(player => player.TeamId == evening.Team(1).Id));
+    }
+
+    [Fact]
     public void FormTeams_Twice_Throws()
     {
         Assert.Throws<InvalidOperationException>(() => new Evening().Game.FormTeams(3));

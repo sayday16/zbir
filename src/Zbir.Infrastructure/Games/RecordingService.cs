@@ -222,7 +222,12 @@ public sealed class RecordingService(ZbirDbContext dbContext, TimeProvider timeP
         CancellationToken cancellationToken)
     {
         var team = evening.Game.FindTeam(action.TeamId);
-        evening.Game.AssignPlayer(await FindMemberAsync(evening, action.MemberId, cancellationToken), team);
+        var member = await FindMemberAsync(evening, action.MemberId, cancellationToken);
+
+        if (!evening.Game.TryMovePlayer(member, team))
+        {
+            throw new GameException(GameErrorKind.Conflict, GameErrors.TeamBalance);
+        }
     }
 
     private async Task HandOverAsync(
