@@ -6,6 +6,7 @@ import {
   GameSummary,
   GroupSummary,
   LateAction,
+  MatchFormat,
   MatchReport,
   PlayedMatch,
   RecorderAction
@@ -46,8 +47,16 @@ export class Api {
     return this.send('GET', `/groups/${groupId}/chat`);
   }
 
+  setGroupFormat(groupId: string, format: MatchFormat, teamCount: number): Promise<GroupSummary> {
+    return this.send('PUT', `/groups/${groupId}/format`, { format, teamCount });
+  }
+
   getGame(gameId: string): Promise<GameState> {
     return this.send('GET', `/games/${gameId}`);
+  }
+
+  setGameFormat(gameId: string, format: MatchFormat): Promise<GameState> {
+    return this.send('PUT', `/games/${gameId}/format`, format);
   }
 
   setTeams(gameId: string, lineups: string[][]): Promise<GameState> {

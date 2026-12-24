@@ -7,6 +7,8 @@ public sealed record GameState(
     DateTimeOffset ServerTime,
     Guid MyMemberId,
     bool IsOrganizer,
+    MatchFormatState Format,
+    int TeamCount,
     IReadOnlyList<GameMemberState> Members,
     IReadOnlyList<TeamState> Teams,
     IReadOnlyList<MatchState> Matches,
@@ -41,6 +43,8 @@ public sealed record MatchState(
     DateTimeOffset? StartedAt,
     long? DurationMs,
     bool IsFinished,
-    Guid? WinnerTeamId);
+    Guid? WinnerTeamId,
+    MatchFormatState Format,
+    bool MustHaveWinner);
 
 public sealed record GoalState(Guid MemberId, long? ElapsedMs);

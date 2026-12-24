@@ -46,7 +46,7 @@ public class GameTests
     }
 
     [Theory]
-    [InlineData(2)]
+    [InlineData(1)]
     [InlineData(5)]
     public void FormTeams_UnsupportedCount_Throws(int count)
     {

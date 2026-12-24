@@ -1,6 +1,7 @@
 import { formatElapsed, parseElapsed } from '../core/format';
-import { Match, MatchReport, Team } from '../core/models';
-import { GOALS_TO_WIN, OPENING_NUMBER, REGULAR_TIME_MS } from './match-rules';
+import { Match, MatchFormat, MatchReport, Team } from '../core/models';
+import { goalsText } from './match-format';
+import { regularTimeMs } from './match-rules';
 
 export interface GoalDraft {
   id: string;
@@ -19,6 +20,8 @@ export interface MatchDraft {
   goals: GoalDraft[];
   duration: string;
   savedDurationMs: number | null;
+  format: MatchFormat;
+  mustHaveWinner: boolean;
 }
 
 export function draftOf(match: Match): MatchDraft {
@@ -36,11 +39,17 @@ export function draftOf(match: Match): MatchDraft {
       savedMs: goal.elapsedMs
     })),
     duration: timeText(match.durationMs),
-    savedDurationMs: match.durationMs
+    savedDurationMs: match.durationMs,
+    format: match.format,
+    mustHaveWinner: match.mustHaveWinner
   };
 }
 
-export function newDraft(number: number, first: Team, second: Team): MatchDraft {
+export function newDraft(
+  { number, format, mustHaveWinner }: Pick<MatchDraft, 'number' | 'format' | 'mustHaveWinner'>,
+  first: Team,
+  second: Team
+): MatchDraft {
   return {
     matchId: null,
     number,
@@ -50,7 +59,9 @@ export function newDraft(number: number, first: Team, second: Team): MatchDraft 
     secondLineup: second.memberIds,
     goals: [],
     duration: '',
-    savedDurationMs: null
+    savedDurationMs: null,
+    format,
+    mustHaveWinner
   };
 }
 
@@ -63,7 +74,7 @@ export function scoreOf(draft: MatchDraft): [number, number] {
 export function findProblem(draft: MatchDraft): string | null {
   const [first, second] = scoreOf(draft);
   const durationMs = toMilliseconds(draft.duration, draft.savedDurationMs);
-  const isOpening = draft.number === OPENING_NUMBER;
+  const { goalLimit, minutes } = draft.format;
 
   if (draft.firstLineup.length === 0 || draft.secondLineup.length === 0) {
     return 'У кожній команді має бути хоча б один гравець.';
@@ -73,11 +84,11 @@ export function findProblem(draft: MatchDraft): string | null {
     return 'Вибери автора кожного гола зі складу матчу.';
   }
 
-  if (Math.max(first, second) > GOALS_TO_WIN || Math.min(first, second) === GOALS_TO_WIN) {
-    return 'Матч закінчується, коли одна команда забиває 2 голи.';
+  if (goalLimit !== null && (Math.max(first, second) > goalLimit || Math.min(first, second) === goalLimit)) {
+    return `Матч триває до ${goalsText(goalLimit)} однієї команди.`;
   }
 
-  if (isOpening && first === second) {
+  if (draft.mustHaveWinner && first === second) {
     return 'Перший матч вечора не може закінчитися внічию.';
   }
 
@@ -93,8 +104,14 @@ export function findProblem(draft: MatchDraft): string | null {
     return 'Тривалість має бути більшою за нуль.';
   }
 
-  if (durationMs !== null && durationMs > REGULAR_TIME_MS && !(isOpening && Math.abs(first - second) === 1)) {
-    return 'Довше за 7 хвилин може тривати лише перший матч, який вирішив останній гол.';
+  if (
+    durationMs !== null &&
+    durationMs > regularTimeMs(draft) &&
+    !(draft.mustHaveWinner && Math.abs(first - second) === 1)
+  ) {
+    return draft.mustHaveWinner
+      ? `Довше за ${minutes} хв перший матч триває, лише якщо його вирішив останній гол.`
+      : `Матч триває не довше за ${minutes} хв.`;
   }
 
   return durationMs !== null && draft.goals.some(goal => (goalTime(goal, durationMs) ?? 0) > durationMs)

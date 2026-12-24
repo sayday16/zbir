@@ -51,15 +51,16 @@ flowchart LR
 - **Every recorder action has an id from the phone.** The server stores the result of each action and returns the same result when it is sent again, so a poor connection cannot add a second goal.
 - **One person records at a time.** The database allows one active recording per game. If somebody else takes it over, actions that arrive later from the old phone do not change the score and wait for the organizer.
 - **An action is saved on the phone before it is sent.** The screen applies the same match rules to the saved actions, so a match continues without internet. An action leaves the phone only after the server answers.
+- **A match keeps the format it started with.** The group has a usual format, and a game can have its own until its first match. A new group format changes only games without matches, so old results stay valid.
 - **Match time follows the server clock.** The app measures the difference with the phone clock, so a wrong phone clock does not change the match.
 - **Recording is handed over only when everything is sent.** Otherwise two people could record the same match.
 - **The app talks to Telegram without its script.** A small bridge replaces `telegram-web-app.js`, so the app does not load anything from another site and opens from the cache.
 
 ## Match rules
 
-- A match ends when one team scores two goals or after seven minutes.
-- If the opening match is tied after seven minutes, it continues until the next goal.
-- After seven minutes the recorder has 15 seconds to add a goal scored before the whistle, then the match closes.
+- The organizer sets the match length (1 to 120 minutes), the goal limit (1 to 20, or none), the players on the field (1 to 11) and the usual number of teams (2 to 4). By default a match ends when one team scores two goals or after seven minutes.
+- If the opening match of 3 or 4 teams is tied when the time is over, it continues until the next goal. With 2 teams nobody sits out, so a draw is allowed and the same teams play again.
+- After the time is over the recorder has 15 seconds to add a goal scored before the whistle, then the match closes.
 - The winner stays and the team that has waited longest enters. After a draw, the team that has been on the field longer leaves.
 - Play time counts for the whole lineup, including a substitute. A match recorded without a duration has unknown play time.
 
@@ -232,13 +233,15 @@ The API reads the same `Telegram:Token` as the worker. Without it nobody can sig
 | `GET /api/groups` | Member | Own groups |
 | `GET /api/groups/{groupId}/games` | Member | The last 20 games |
 | `GET /api/groups/{groupId}/chat` | Organizer | People in the chat without this bot, and joined members |
+| `PUT /api/groups/{groupId}/format` | Organizer | Sets the usual match format and number of teams |
 | `GET /api/games/{gameId}` | Member | Teams, matches, the next pair and the current recorder |
-| `PUT /api/games/{gameId}/teams` | Organizer | Sets 3 or 4 lineups |
+| `PUT /api/games/{gameId}/teams` | Organizer | Sets 2 to 4 lineups |
+| `PUT /api/games/{gameId}/format` | Organizer | Sets the format of one game before its first match |
 | `POST /api/games/{gameId}/attendance` | Organizer | Confirms who came and charges them, after the game starts |
 | `DELETE /api/games/{gameId}/attendance/{memberId}` | Organizer | Revokes attendance and reverses the charge |
 | `POST /api/games/{gameId}/matches` | Organizer | Adds a match after the game |
 | `PUT /api/games/{gameId}/matches/{matchId}` | Organizer | Corrects a finished match |
-| `POST /api/games/{gameId}/recording` | Sitting player, organizer | Takes the recording, `takesOver` confirms taking it from another person |
+| `POST /api/games/{gameId}/recording` | Sitting player, any player when there are 2 teams, organizer | Takes the recording, `takesOver` confirms taking it from another person |
 | `POST /api/games/{gameId}/recording/{sessionId}/actions` | Current recorder | Sends up to 100 actions in order |
 | `GET /api/games/{gameId}/late-actions` | Organizer | Actions that arrived after a takeover |
 | `POST /api/games/{gameId}/late-actions/{actionId}/review` | Organizer | Marks a late action as reviewed |

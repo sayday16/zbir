@@ -56,8 +56,9 @@ public class GroupEndpointsTests(ApiFixture api)
         var strangerGroups = await scenario.ClientOf(ApiScenario.NewTelegramId())
             .GetFromJsonAsync<List<GroupSummary>>("/api/groups");
 
-        Assert.Equal([new GroupSummary(scenario.Group.Id, "Thursday Futsal", true)], organizerGroups);
-        Assert.Equal([new GroupSummary(scenario.Group.Id, "Thursday Futsal", false)], playerGroups);
+        var format = new MatchFormatState(7, 2, 5);
+        Assert.Equal([new GroupSummary(scenario.Group.Id, "Thursday Futsal", true, format, 3)], organizerGroups);
+        Assert.Equal([new GroupSummary(scenario.Group.Id, "Thursday Futsal", false, format, 3)], playerGroups);
         Assert.Equal([], strangerGroups);
     }
 }

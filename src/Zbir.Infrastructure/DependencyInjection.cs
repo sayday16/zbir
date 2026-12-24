@@ -36,6 +36,7 @@ public static class DependencyInjection
             .AddScoped<RecordingService>()
             .AddScoped<LateActionService>()
             .AddScoped<ChatSummaryService>()
+            .AddScoped<FormatService>()
             .AddSingleton<ChatPeopleCounter>();
 
     public static IServiceCollection AddMonobankImport(this IServiceCollection services) =>

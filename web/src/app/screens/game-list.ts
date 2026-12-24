@@ -4,6 +4,8 @@ import { errorText } from '../core/error-text';
 import { formatDateTime } from '../core/format';
 import { GameSummary, GroupSummary } from '../core/models';
 import { PhoneStorage } from '../core/storage';
+import { formatText } from '../game/match-format';
+import { FormatChange, FormatEditor } from './format-editor';
 
 interface GroupGames {
   group: GroupSummary;
@@ -14,6 +16,7 @@ const LIST_KEY = 'groups';
 
 @Component({
   selector: 'app-game-list',
+  imports: [FormatEditor],
   template: `
     <main class="page">
       <h1>Ігри</h1>
@@ -28,6 +31,33 @@ const LIST_KEY = 'groups';
             <button type="button" class="line" (click)="opened.emit(game.id)">{{ format(game.startsAt) }}</button>
           } @empty {
             <p class="empty">Ігор ще немає. Гра з'явиться після голосувалки в чаті.</p>
+          }
+          @if (isLoaded() && item.group.isOrganizer) {
+            <div class="card">
+              <div class="between">
+                <h3>Формат ігор групи</h3>
+                @if (editedGroupId() !== item.group.id) {
+                  <button type="button" (click)="editedGroupId.set(item.group.id)">Змінити</button>
+                }
+              </div>
+              @if (editedGroupId() === item.group.id) {
+                <app-format-editor
+                  [source]="item.group.format"
+                  [teamCount]="item.group.teamCount"
+                  [isBusy]="isSaving()"
+                  (saved)="saveFormat(item.group.id, $event)"
+                  (closed)="editedGroupId.set(null)"
+                />
+                <p class="hint">
+                  Діє для нових ігор і тих, де ще не було матчів. Гра, якій задали окремий формат, не зміниться.
+                </p>
+                @if (formatError(); as text) {
+                  <p class="banner danger" role="alert">{{ text }}</p>
+                }
+              } @else {
+                <p>{{ formatText(item.group.format) }}, команд: {{ item.group.teamCount }}</p>
+              }
+            </div>
           }
         </section>
       } @empty {
@@ -47,7 +77,11 @@ export class GameList {
   protected readonly groups = signal(this.storage.read<GroupGames[]>(LIST_KEY) ?? []);
   protected readonly isLoaded = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly editedGroupId = signal<string | null>(null);
+  protected readonly isSaving = signal(false);
+  protected readonly formatError = signal<string | null>(null);
   protected readonly format = formatDateTime;
+  protected readonly formatText = formatText;
 
   readonly opened = output<string>();
 
@@ -68,6 +102,22 @@ export class GameList {
       this.storage.write(LIST_KEY, items);
     } catch (error) {
       this.error.set(errorText(error));
+    }
+  }
+
+  protected async saveFormat(groupId: string, { format, teamCount }: FormatChange): Promise<void> {
+    this.isSaving.set(true);
+    this.formatError.set(null);
+
+    try {
+      const group = await this.api.setGroupFormat(groupId, format, teamCount);
+      this.groups.update(items => items.map(item => (item.group.id === groupId ? { ...item, group } : item)));
+      this.storage.write(LIST_KEY, this.groups());
+      this.editedGroupId.set(null);
+    } catch (error) {
+      this.formatError.set(errorText(error));
+    } finally {
+      this.isSaving.set(false);
     }
   }
 }

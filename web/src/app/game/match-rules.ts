@@ -1,9 +1,9 @@
-import { Goal, Match, RecorderAction, Team, TeamPair } from '../core/models';
+import { GameState, Goal, Match, RecorderAction, Team, TeamPair } from '../core/models';
 
-export const REGULAR_TIME_MS = 7 * 60 * 1000;
-export const GOALS_TO_WIN = 2;
 export const OPENING_NUMBER = 1;
 export const MAX_SIZE_GAP_AFTER_MOVE = 2;
+
+const TEAMS_WITHOUT_ROTATION = 2;
 
 type StartMatch = Extract<RecorderAction, { type: 'startMatch' }>;
 
@@ -21,11 +21,19 @@ export function lastLiveGoal(match: Match): Goal | null {
     : null;
 }
 
-export function isTiedOpening(match: Match): boolean {
-  return match.number === OPENING_NUMBER && match.firstScore === match.secondScore;
+export function regularTimeMs(match: Pick<Match, 'format'>): number {
+  return match.format.minutes * 60_000;
 }
 
-export function startMatch(matches: Match[], teams: Team[], action: StartMatch): Match | null {
+export function mustHaveWinner(number: number, teams: Team[]): boolean {
+  return number === OPENING_NUMBER && teams.length > TEAMS_WITHOUT_ROTATION;
+}
+
+export function needsGoldenGoal(match: Match): boolean {
+  return match.mustHaveWinner && match.firstScore === match.secondScore;
+}
+
+export function startMatch({ matches, teams, format }: GameState, action: StartMatch): Match | null {
   const first = teams.find(team => team.id === action.firstTeamId);
   const second = teams.find(team => team.id === action.secondTeamId);
 
@@ -33,9 +41,11 @@ export function startMatch(matches: Match[], teams: Team[], action: StartMatch):
     return null;
   }
 
+  const number = (latestMatch(matches)?.number ?? OPENING_NUMBER - 1) + 1;
+
   return {
     id: action.matchId,
-    number: (latestMatch(matches)?.number ?? OPENING_NUMBER - 1) + 1,
+    number,
     firstTeamId: first.id,
     secondTeamId: second.id,
     firstLineup: [...first.memberIds],
@@ -46,29 +56,31 @@ export function startMatch(matches: Match[], teams: Team[], action: StartMatch):
     startedAt: action.startedAt,
     durationMs: null,
     isFinished: false,
-    winnerTeamId: null
+    winnerTeamId: null,
+    format,
+    mustHaveWinner: mustHaveWinner(number, teams)
   };
 }
 
 export function scoreGoal(match: Match, memberId: string, elapsedMs: number): Match {
-  const isGoldenGoal = elapsedMs >= REGULAR_TIME_MS;
+  const isGoldenGoal = elapsedMs >= regularTimeMs(match);
   const isPlaying = match.firstLineup.includes(memberId) || match.secondLineup.includes(memberId);
   const isLatest = match.goals.every(goal => goal.elapsedMs !== null && goal.elapsedMs < elapsedMs);
 
-  if (match.isFinished || !isPlaying || !isLatest || (isGoldenGoal && !isTiedOpening(match))) {
+  if (match.isFinished || !isPlaying || !isLatest || (isGoldenGoal && !needsGoldenGoal(match))) {
     return match;
   }
 
   const scored = withGoals(match, [...match.goals, { memberId, elapsedMs }]);
-  const isDecided = isGoldenGoal || Math.max(scored.firstScore, scored.secondScore) === GOALS_TO_WIN;
+  const isDecided = isGoldenGoal || Math.max(scored.firstScore, scored.secondScore) === match.format.goalLimit;
 
   return isDecided ? finish(scored, elapsedMs) : scored;
 }
 
 export function finishByTime(match: Match, elapsedMs: number): Match {
-  return match.isFinished || elapsedMs < REGULAR_TIME_MS || isTiedOpening(match)
+  return match.isFinished || elapsedMs < regularTimeMs(match) || needsGoldenGoal(match)
     ? match
-    : finish(match, REGULAR_TIME_MS);
+    : finish(match, regularTimeMs(match));
 }
 
 export function undoGoal(match: Match): Match {
@@ -80,7 +92,7 @@ export function undoGoal(match: Match): Match {
 
   const undone = withGoals(match, match.goals.filter(goal => goal !== lastGoal));
 
-  return lastGoal.elapsedMs === match.durationMs || isTiedOpening(undone)
+  return lastGoal.elapsedMs === match.durationMs || needsGoldenGoal(undone)
     ? { ...undone, durationMs: null, isFinished: false, winnerTeamId: null }
     : withWinner(undone);
 }
@@ -107,7 +119,7 @@ export function nextPair(teams: Team[], matches: Match[]): TeamPair | null {
   const history = [...matches].sort((left, right) => right.number - left.number);
   const last = history[0];
 
-  if (!last) {
+  if (!last || ordered.length === TEAMS_WITHOUT_ROTATION) {
     return ordered.length < 2 ? null : { firstTeamId: ordered[0]!.id, secondTeamId: ordered[1]!.id };
   }
 

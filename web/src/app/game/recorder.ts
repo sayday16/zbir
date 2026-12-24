@@ -1,11 +1,12 @@
 import { computed, signal } from '@angular/core';
 import { Match, RecorderAction } from '../core/models';
 import { GameStore } from './game-store';
-import { REGULAR_TIME_MS, currentMatch, isTiedOpening, lastLiveGoal, latestMatch } from './match-rules';
+import { currentMatch, lastLiveGoal, latestMatch, needsGoldenGoal, regularTimeMs } from './match-rules';
 
 export const GRACE_MS = 15_000;
+export const REOPEN_MS = 60_000;
 
-const LATE_GOAL_MS = REGULAR_TIME_MS - 1000;
+const LATE_GOAL_BEFORE_END_MS = 1000;
 const REPEATED_TAP_MS = 600;
 
 export type MatchPhase = 'regular' | 'grace' | 'golden';
@@ -25,10 +26,10 @@ export class Recorder {
   readonly match = computed(() => currentMatch(this.store.state()?.matches ?? []));
 
   readonly undoableGoal = computed(() => {
-    const latest = latestMatch(this.store.state()?.matches ?? []);
-    const goal = latest && lastLiveGoal(latest);
+    const match = this.match();
+    const goal = match && lastLiveGoal(match);
 
-    return goal ? { matchId: latest.id, memberId: goal.memberId } : null;
+    return goal ? { matchId: match.id, memberId: goal.memberId } : null;
   });
 
   constructor(
@@ -41,11 +42,11 @@ export class Recorder {
   }
 
   phase(match: Match): MatchPhase {
-    if (this.elapsed(match) < REGULAR_TIME_MS) {
+    if (this.elapsed(match) < regularTimeMs(match)) {
       return 'regular';
     }
 
-    return isTiedOpening(match) ? 'golden' : 'grace';
+    return needsGoldenGoal(match) ? 'golden' : 'grace';
   }
 
   graceLeft(match: Match): number {
@@ -74,7 +75,10 @@ export class Recorder {
     }
 
     const afterLastGoal = Math.max(-1, ...match.goals.map(goal => goal.elapsedMs ?? -1)) + 1;
-    const elapsedMs = this.phase(match) === 'grace' ? LATE_GOAL_MS : Math.floor(this.elapsed(match));
+    const elapsedMs =
+      this.phase(match) === 'grace'
+        ? regularTimeMs(match) - LATE_GOAL_BEFORE_END_MS
+        : Math.floor(this.elapsed(match));
     this.record({
       type: 'scoreGoal',
       matchId: match.id,
@@ -83,14 +87,30 @@ export class Recorder {
     });
   }
 
+  reopenLeft(match: Match): number {
+    const isDecidedByGoal = match.durationMs !== null && lastLiveGoal(match)?.elapsedMs === match.durationMs;
+
+    return isDecidedByGoal ? Math.max(0, match.durationMs! + REOPEN_MS - this.elapsed(match)) : 0;
+  }
+
   undo(): void {
     const goal = this.undoableGoal();
 
-    if (!goal || this.isRepeatedTap()) {
-      return;
+    if (goal && !this.isRepeatedTap()) {
+      this.undoGoal(goal.matchId);
     }
+  }
 
-    this.record({ type: 'undoGoal', matchId: goal.matchId });
+  reopen(): void {
+    const latest = latestMatch(this.store.state()?.matches ?? []);
+
+    if (latest?.isFinished && this.reopenLeft(latest) > 0 && !this.isRepeatedTap()) {
+      this.undoGoal(latest.id);
+    }
+  }
+
+  private undoGoal(matchId: string): void {
+    this.record({ type: 'undoGoal', matchId });
     const match = this.match();
 
     if (match) {
@@ -125,7 +145,7 @@ export class Recorder {
   tick(): void {
     const match = this.match();
 
-    if (!this.isMine() || !match || this.elapsed(match) < REGULAR_TIME_MS) {
+    if (!this.isMine() || !match || this.elapsed(match) < regularTimeMs(match)) {
       return;
     }
 
@@ -143,7 +163,7 @@ export class Recorder {
     const extension = this.extension();
     const extendedEnd = extension?.matchId === match.id ? extension.endsAtMs : 0;
 
-    return Math.max(REGULAR_TIME_MS + GRACE_MS, extendedEnd);
+    return Math.max(regularTimeMs(match) + GRACE_MS, extendedEnd);
   }
 
   private finishByTime(match: Match): void {

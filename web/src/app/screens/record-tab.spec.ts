@@ -54,16 +54,20 @@ describe('RecordTab', () => {
     expect(matches()[0]!.goals).toHaveLength(0);
   });
 
-  it('asks before changing a finished match', async () => {
+  it('does not offer to undo goals of a finished match', async () => {
     await open(finished);
-    press('Скасувати гол');
-    expect(confirmation.question()?.text).toContain('завершено 2:0');
-    await answer(false);
-    expect(matches()[0]).toMatchObject({ isFinished: true, firstScore: 2 });
 
-    press('Скасувати гол');
-    await answer(true);
-    expect(matches()[0]).toMatchObject({ isFinished: false, firstScore: 1 });
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Скасувати гол');
+    context.recorder().undo();
+    expect(matches()[0]).toMatchObject({ isFinished: true, firstScore: 2 });
+  });
+
+  it('offers to reopen a match right after the deciding goal', async () => {
+    await open(createMatch({ goals: goals.slice(0, 1), firstScore: 1, startedAt: new Date(Date.now() - 5000).toISOString() }));
+    context.recorder().score('a2');
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('повернути матч');
   });
 
   it('asks before cancelling the start', async () => {

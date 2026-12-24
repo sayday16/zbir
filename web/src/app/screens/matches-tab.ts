@@ -5,7 +5,7 @@ import { LateAction, Match } from '../core/models';
 import { actionText } from '../game/action-text';
 import { GameContext } from '../game/game-context';
 import { MatchDraft, draftOf, newDraft } from '../game/match-draft';
-import { currentMatch } from '../game/match-rules';
+import { currentMatch, mustHaveWinner } from '../game/match-rules';
 import { MatchEditor } from './match-editor';
 
 @Component({
@@ -112,10 +112,11 @@ export class MatchesTab {
   }
 
   protected add(): void {
-    const { teams, matches, nextPair } = this.game();
+    const { teams, matches, nextPair, format } = this.game();
+    const number = (matches.at(-1)?.number ?? 0) + 1;
     const first = teams.find(team => team.id === nextPair?.firstTeamId) ?? teams[0]!;
     const second = teams.find(team => team.id === nextPair?.secondTeamId) ?? teams[1]!;
-    this.draft.set(newDraft((matches.at(-1)?.number ?? 0) + 1, first, second));
+    this.draft.set(newDraft({ number, format, mustHaveWinner: mustHaveWinner(number, teams) }, first, second));
   }
 
   protected async review(item: LateAction): Promise<void> {

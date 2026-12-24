@@ -14,7 +14,7 @@ public static class TeamRotation
         var orderedTeams = teams.OrderBy(team => team.Number).ToList();
         var history = matches.OrderByDescending(match => match.Number).ToList();
 
-        if (history.Count == 0)
+        if (history.Count == 0 || orderedTeams.Count == Game.MinTeams)
         {
             return orderedTeams.Count < 2 ? null : (orderedTeams[0], orderedTeams[1]);
         }

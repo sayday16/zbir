@@ -1,4 +1,4 @@
-import { createMatch } from '../../testing/evening';
+import { LONG_FORMAT, createMatch } from '../../testing/evening';
 import { MatchDraft, draftOf, findProblem, reportOf } from './match-draft';
 
 const finished = createMatch({
@@ -33,10 +33,18 @@ describe('match draft', () => {
     expect(reportOf(draft).goals[0]!.elapsedMs).toBe(185_000);
   });
 
+  it('follows the format of the match', () => {
+    const goals = ['a1', 'a1', 'a1'].map((memberId, index) => ({ id: `${index}`, memberId, time: '', savedMs: null }));
+
+    expect(findProblem(change({ goals, format: LONG_FORMAT, duration: '55:00' }))).toBeNull();
+    expect(findProblem(change({ goals }))).toContain('до 2 голів');
+    expect(findProblem(change({ duration: '7:01' }))).toBe('Матч триває не довше за 7 хв.');
+  });
+
   it.each([
     ['removed scorer', change({ firstLineup: ['a2'] })],
     ['empty team', change({ secondLineup: [] })],
-    ['drawn opening match', change({ number: 1, goals: [] })],
+    ['drawn opening match', change({ mustHaveWinner: true, goals: [] })],
     ['wrong duration', change({ duration: '7 хв' })],
     ['too long match', change({ duration: '7:01' })],
     ['goal after the end', change({ duration: '3:00' })]

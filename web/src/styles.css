@@ -118,7 +118,8 @@ app-record-tab,
 app-teams-tab,
 app-attendance-tab,
 app-matches-tab,
-app-match-editor {
+app-match-editor,
+app-format-editor {
   display: grid;
   gap: 14px;
   min-width: 0;
@@ -203,6 +204,11 @@ app-screen-lock {
 
 .empty {
   padding: 16px 0;
+}
+
+.card {
+  display: grid;
+  gap: 10px;
 }
 
 .card,

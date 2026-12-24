@@ -1,7 +1,10 @@
-import { GameState, Match } from '../app/core/models';
+import { GameState, Match, MatchFormat } from '../app/core/models';
 
 export const SESSION = 'session-1';
 export const START = Date.parse('2026-01-19T18:00:00Z');
+
+export const FORMAT: MatchFormat = { minutes: 7, goalLimit: 2, playersOnField: 5 };
+export const LONG_FORMAT: MatchFormat = { minutes: 60, goalLimit: null, playersOnField: 5 };
 
 export function createGame(changes: Partial<GameState> = {}): GameState {
   const ids = ['a1', 'a2', 'b1', 'b2', 'c1', 'c2'];
@@ -13,6 +16,8 @@ export function createGame(changes: Partial<GameState> = {}): GameState {
     serverTime: new Date(Date.now()).toISOString(),
     myMemberId: 'c1',
     isOrganizer: false,
+    format: FORMAT,
+    teamCount: 3,
     members: ids.map(id => ({ id, name: `Гравець ${id}`, willCome: true, hasAttended: false, canRecord: true })),
     teams: ['a', 'b', 'c'].map((id, index) => ({ id, number: index + 1, memberIds: [`${id}1`, `${id}2`] })),
     matches: [],
@@ -40,6 +45,8 @@ export function createMatch(changes: Partial<Match> = {}): Match {
     durationMs: null,
     isFinished: false,
     winnerTeamId: null,
+    format: FORMAT,
+    mustHaveWinner: changes.number === 1,
     ...changes
   };
 }

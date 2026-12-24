@@ -1,7 +1,15 @@
+export interface MatchFormat {
+  minutes: number;
+  goalLimit: number | null;
+  playersOnField: number;
+}
+
 export interface GroupSummary {
   id: string;
   name: string;
   isOrganizer: boolean;
+  format: MatchFormat;
+  teamCount: number;
 }
 
 export interface GameSummary {
@@ -52,6 +60,8 @@ export interface Match {
   durationMs: number | null;
   isFinished: boolean;
   winnerTeamId: string | null;
+  format: MatchFormat;
+  mustHaveWinner: boolean;
 }
 
 export interface Recording {
@@ -68,6 +78,8 @@ export interface GameState {
   serverTime: string;
   myMemberId: string;
   isOrganizer: boolean;
+  format: MatchFormat;
+  teamCount: number;
   members: GameMember[];
   teams: Team[];
   matches: Match[];

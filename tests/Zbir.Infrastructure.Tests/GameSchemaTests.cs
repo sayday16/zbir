@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 using Zbir.Domain.Games;
 using Zbir.Domain.Groups;
@@ -59,6 +61,55 @@ public class GameSchemaTests(PostgresFixture postgres) : IClassFixture<PostgresF
         Assert.Equal(
             new PlayerStatistics(0, 0, 0, 0, TimeSpan.Zero, 0),
             await LoadStatisticsAsync(evening.Game.Id, evening.SecondLineup[0].Id));
+    }
+
+    [Fact]
+    public async Task SaveChanges_FormatWithoutGoalLimit_IsRestored()
+    {
+        var evening = await SaveEveningAsync();
+        var format = new MatchFormat(60, null, 6);
+
+        await using (var dbContext = postgres.CreateContext())
+        {
+            (await LoadGameAsync(dbContext, evening.Game.Id)).SetOwnFormat(format);
+            await dbContext.SaveChangesAsync();
+        }
+
+        await using var checkContext = postgres.CreateContext();
+        var game = await LoadGameAsync(checkContext, evening.Game.Id);
+
+        Assert.Equal((format, true), (game.Format, game.HasOwnFormat));
+    }
+
+    [Fact]
+    public async Task Migrate_MatchesFromOldVersion_KeepSevenMinutesAndTwoGoals()
+    {
+        var connection = new NpgsqlConnectionStringBuilder(postgres.ConnectionString) { Database = "old_version" };
+        await using var dbContext = new Persistence.ZbirDbContext(
+            new DbContextOptionsBuilder<Persistence.ZbirDbContext>().UseNpgsql(connection.ConnectionString).Options);
+        await dbContext.GetService<IMigrator>().MigrateAsync("AddMatchRecording");
+        var ids = Enumerable.Range(0, 6).Select(_ => Guid.NewGuid()).ToArray();
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO "Groups" ("Id", "Name", "CreatedAt", "GamePriceKopecks", "CreditsFullNameMatch")
+            VALUES ({ids[0]}, 'Old Group', {StartsAt}, 2000, TRUE);
+            INSERT INTO "Games" ("Id", "GroupId", "StartsAt", "CreatedAt")
+            VALUES ({ids[1]}, {ids[0]}, {StartsAt}, {StartsAt});
+            INSERT INTO "Teams" ("Id", "GroupId", "GameId", "Number")
+            VALUES ({ids[2]}, {ids[0]}, {ids[1]}, 1), ({ids[3]}, {ids[0]}, {ids[1]}, 2);
+            INSERT INTO "Matches" ("Id", "GroupId", "GameId", "Number", "FirstTeamId", "SecondTeamId", "IsFinished")
+            VALUES ({ids[4]}, {ids[0]}, {ids[1]}, 1, {ids[2]}, {ids[3]}, TRUE),
+                ({ids[5]}, {ids[0]}, {ids[1]}, 2, {ids[2]}, {ids[3]}, TRUE)
+            """);
+
+        await dbContext.Database.MigrateAsync();
+
+        var group = await dbContext.Groups.SingleAsync();
+        var matches = await dbContext.Matches.OrderBy(match => match.Number).ToListAsync();
+        Assert.Equal((MatchFormat.Default, 3), (group.Format, group.TeamCount));
+        Assert.Equal(MatchFormat.Default, (await dbContext.Games.SingleAsync()).Format);
+        Assert.All(matches, match => Assert.Equal(MatchFormat.Default, match.Format));
+        Assert.Equal([true, false], matches.Select(match => match.MustHaveWinner));
     }
 
     [Fact]

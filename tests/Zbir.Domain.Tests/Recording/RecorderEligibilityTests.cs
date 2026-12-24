@@ -57,6 +57,18 @@ public class RecorderEligibilityTests
     }
 
     [Fact]
+    public void CanRecord_TwoTeams_AnyPlayer()
+    {
+        _game.SetTeams([[_players[0]], [_players[1], _players[2]]]);
+        Assert.All(_players, player => Assert.True(CanRecord(player)));
+
+        StartMatch(first: 1, second: 2);
+
+        Assert.All(_players, player => Assert.True(CanRecord(player)));
+        Assert.False(CanRecord(CreateMember(2000)));
+    }
+
+    [Fact]
     public void CanRecord_Organizer_Always()
     {
         var organizer = CreateMember(OrganizerId);

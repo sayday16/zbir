@@ -1,9 +1,12 @@
+using Zbir.Domain.Games;
+
 namespace Zbir.Domain.Groups;
 
 public sealed class Group
 {
     public const int NameMaxLength = 100;
     public const long DefaultGamePriceKopecks = 2000;
+    public const int DefaultTeamCount = 3;
 
     public const int ConnectionCodeMaxLength = 64;
 
@@ -16,6 +19,8 @@ public sealed class Group
         CreatedAt = createdAt;
         GamePriceKopecks = DefaultGamePriceKopecks;
         CreditsFullNameMatch = true;
+        Format = MatchFormat.Default;
+        TeamCount = DefaultTeamCount;
     }
 
     public Guid Id { get; private set; }
@@ -27,6 +32,10 @@ public sealed class Group
     public long GamePriceKopecks { get; private set; }
 
     public bool CreditsFullNameMatch { get; private set; }
+
+    public MatchFormat Format { get; private set; }
+
+    public int TeamCount { get; private set; }
 
     public long? TelegramChatId { get; private set; }
 
@@ -43,6 +52,13 @@ public sealed class Group
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(kopecks);
         GamePriceKopecks = kopecks;
+    }
+
+    public void SetGameFormat(MatchFormat format, int teamCount)
+    {
+        Game.EnsureSupportedTeamCount(teamCount);
+        Format = format;
+        TeamCount = teamCount;
     }
 
     public void IssueConnectionCode(string code, DateTimeOffset issuedAt)

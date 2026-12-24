@@ -38,6 +38,18 @@ public class TeamRotationTests
         AssertNextPair(evening, 2, 1);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(2)]
+    public void NextPair_TwoTeams_PlayAgain(int? winner)
+    {
+        var evening = new Evening(teamCount: 2);
+
+        Play(evening, 1, 2, winner);
+
+        AssertNextPair(evening, 1, 2);
+    }
+
     [Fact]
     public void NextPair_Draw_TeamLongerOnFieldSits()
     {

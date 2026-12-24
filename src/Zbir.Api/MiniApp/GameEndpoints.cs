@@ -13,6 +13,9 @@ internal static class GameEndpoints
         game.MapPut("/teams", (TeamsRequest request, GameSetupService setup, [AsParameters] GameContext context) =>
             context.ChangeAsync(caller => setup.SetTeamsAsync(caller, request.Lineups, context.CancellationToken)));
 
+        game.MapPut("/format", (MatchFormatState request, FormatService formats, [AsParameters] GameContext context) =>
+            context.ChangeAsync(caller => formats.SetForGameAsync(caller, request, context.CancellationToken)));
+
         game.MapPost("/attendance", (
             AttendanceRequest request,
             GameSetupService setup,

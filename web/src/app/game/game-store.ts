@@ -68,7 +68,7 @@ export class GameStore {
     this.clock = new ServerClock(saved?.clockOffsetMs);
 
     if (saved) {
-      this.confirmed.set(saved.state);
+      this.confirmed.set(saved.state.format ? saved.state : null);
       this.queue.set(saved.pending);
       this.refusals.set(saved.unapplied);
     }
