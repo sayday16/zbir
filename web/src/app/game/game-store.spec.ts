@@ -96,6 +96,21 @@ describe('GameStore', () => {
     expect(openStore().unapplied()).toHaveLength(1);
   });
 
+  it('does not report a match closed by time from the old phone', async () => {
+    const store = openStore();
+    await store.sync();
+    server.fault = 'noRequest';
+    store.record({ type: 'finishByTime', id: '1', matchId: 'match', elapsedMs: 420_000 });
+    await store.sync();
+    server.fault = null;
+    server.activeSessionId = 'session-2';
+    await store.sync();
+
+    expect(store.unapplied()).toEqual([]);
+    expect(store.pending()).toEqual([]);
+    expect(store.state()!.matches[0]!.isFinished).toBe(false);
+  });
+
   it('reports a rejected action with its reason', async () => {
     const store = openStore();
     await store.sync();
