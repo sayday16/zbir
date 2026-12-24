@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <Compile Include="../Zbir.Infrastructure.Tests/PostgresFixture.cs" Link="PostgresFixture.cs" />
+    <Compile Include="../Zbir.Infrastructure.Tests/Telegram/FakeBot.cs" Link="FakeBot.cs" />
   </ItemGroup>
 
   <ItemGroup>

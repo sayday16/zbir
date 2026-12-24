@@ -31,6 +31,10 @@ internal sealed class FakeBot : ITelegramBotClient
 
     public Exception? MessageFailure { get; set; }
 
+    public Exception? ChatFailure { get; set; }
+
+    public int ChatPeople { get; set; }
+
     public Queue<Update[]> Updates { get; } = new();
 
     public bool LocalBotServer => false;
@@ -68,6 +72,8 @@ internal sealed class FakeBot : ITelegramBotClient
             SendMessageRequest when MessageFailure is not null => throw MessageFailure,
             SendMessageRequest or EditMessageTextRequest => new Message(),
             AnswerCallbackQueryRequest => true,
+            GetChatMemberCountRequest when ChatFailure is not null => throw ChatFailure,
+            GetChatMemberCountRequest => ChatPeople,
             _ => throw new NotSupportedException(request.GetType().Name)
         };
 

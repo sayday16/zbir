@@ -29,6 +29,6 @@ internal static class MiniAppRegistration
                 MiniAppAuthenticationHandler.SchemeName,
                 configureOptions: null);
 
-        return services;
+        return string.IsNullOrWhiteSpace(botToken) ? services : services.AddTelegramClient(botToken);
     }
 }
