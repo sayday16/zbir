@@ -428,6 +428,26 @@ public sealed class RecordingTests(ApiFixture api) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task LateFinishByTime_NeedsNoReview()
+    {
+        var oldRecorder = _evening.Player(3);
+        var organizer = _evening.Scenario.Organizer;
+        var sessionId = await TakeAsync(oldRecorder);
+        await SubmitAsync(oldRecorder, sessionId, StartMatch(), Goal(1, 1));
+        await TakeAsync(organizer, takesOver: true);
+
+        var late = await SubmitAsync(
+            oldRecorder,
+            sessionId,
+            new FinishByTimeAction(Guid.NewGuid(), _matchId, 420_000));
+
+        Assert.Equal(ActionOutcome.Late, Assert.Single(late.Results).Outcome);
+        Assert.False(Assert.Single(late.State.Matches).IsFinished);
+        Assert.Equal(0, (await _evening.GetStateAsync(organizer)).LateActionCount);
+        Assert.Empty(await _evening.Scenario.SendAsync<LateAction[]>(organizer, HttpMethod.Get, LatePath));
+    }
+
+    [Fact]
     public async Task LateActions_NotOrganizer_IsForbidden()
     {
         await _evening.Scenario.AssertErrorAsync(
