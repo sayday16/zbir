@@ -70,6 +70,21 @@ describe('RecordTab', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('повернути матч');
   });
 
+  it('shows the pause and continues the match', async () => {
+    await open(createMatch({ startedAt: new Date(Date.now() - 5000).toISOString() }));
+    press('Пауза');
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+
+    expect(page.textContent).toContain('Матч на паузі');
+    expect([...page.querySelectorAll<HTMLButtonElement>('.player')].every(button => button.disabled)).toBe(true);
+
+    await new Promise(resolve => setTimeout(resolve, 650));
+    press('Продовжити');
+    await fixture.whenStable();
+    expect(page.textContent).not.toContain('Матч на паузі');
+  });
+
   it('asks before cancelling the start', async () => {
     await open(createMatch());
     press('Скасувати початок');

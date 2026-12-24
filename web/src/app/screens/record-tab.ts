@@ -97,6 +97,14 @@ type Panel = 'move' | 'handOver' | 'substitute';
         <section class="live">
           <p class="hint center">{{ phaseText(current) }}</p>
           <p class="timer" [class.over]="isOver(current)" role="timer">{{ timer(current) }}</p>
+          @if (current.pausedAt) {
+            <p class="banner warning center" role="status">Матч на паузі, час не йде</p>
+            @if (recorder().isMine()) {
+              <button type="button" class="primary wide big" (click)="recorder().resume()">Продовжити</button>
+            }
+          } @else if (recorder().isMine() && canSubstitute()) {
+            <button type="button" class="wide" (click)="recorder().pause()">Пауза</button>
+          }
           <div class="score">
             <span class="team-{{ context.teamNumber(current.firstTeamId) }}">
               Команда {{ context.teamNumber(current.firstTeamId) }}
@@ -127,18 +135,8 @@ type Panel = 'move' | 'handOver' | 'substitute';
               </div>
             }
           </div>
-          @if (recorder().isMine() && current.pausedAt) {
-            <button type="button" class="primary wide" (click)="recorder().resume()">Продовжити</button>
-          }
-          @if (recorder().isMine() && canSubstitute()) {
-            <div class="row">
-              @if (!current.pausedAt) {
-                <button type="button" (click)="recorder().pause()">Пауза</button>
-              }
-              @if (sidesWithBench().length > 0) {
-                <button type="button" (click)="panel.set('substitute')">Заміна</button>
-              }
-            </div>
+          @if (recorder().isMine() && canSubstitute() && sidesWithBench().length > 0) {
+            <button type="button" class="wide" (click)="panel.set('substitute')">Заміна</button>
           }
           @if (recorder().isMine() && !current.pausedAt && recorder().phase(current) === 'grace') {
             <button type="button" class="primary wide" (click)="recorder().finish()">
@@ -354,10 +352,6 @@ export class RecordTab {
 
   protected phaseText(match: Match): string {
     this.context.serverNow();
-
-    if (match.pausedAt) {
-      return `Матч ${match.number}: пауза, час не йде`;
-    }
 
     switch (this.recorder().phase(match)) {
       case 'golden':
