@@ -207,6 +207,60 @@ public sealed class RecordingTests(ApiFixture api) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Submit_GuestFromSittingTeam_EntersAndLeavesWithUndo()
+    {
+        var recorder = _evening.Player(3);
+        var sessionId = await TakeAsync(recorder);
+        var guest = _evening.Player(3, 2).Id;
+        var enter = Substitute(1) with { InMemberId = guest };
+
+        var entered = await SubmitAsync(recorder, sessionId, StartMatch(), enter);
+
+        Assert.All(entered.Results, result => Assert.Equal(ActionOutcome.Applied, result.Outcome));
+        Assert.Equal([guest], entered.State.Matches[0].GuestMemberIds);
+        Assert.Contains(guest, entered.State.Matches[0].FirstLineup);
+        Assert.Contains(guest, entered.State.Teams[2].MemberIds);
+
+        var undone = await SubmitAsync(
+            recorder,
+            sessionId,
+            new UndoSubstitutionAction(Guid.NewGuid(), _matchId),
+            enter with { Id = Guid.NewGuid(), OutMemberId = _evening.Player(2).Id },
+            Goal(1, 3) with { MemberId = guest });
+
+        Assert.All(undone.Results, result => Assert.Equal(ActionOutcome.Applied, result.Outcome));
+        Assert.DoesNotContain(guest, undone.State.Matches[0].FirstLineup);
+        Assert.Contains(guest, undone.State.Matches[0].SecondLineup);
+        Assert.Equal((0, 1), ScoreOf(undone));
+    }
+
+    [Fact]
+    public async Task Correct_WithoutGuest_RemovesGuestAndSubstitution()
+    {
+        var recorder = _evening.Player(3);
+        var sessionId = await TakeAsync(recorder);
+        await SubmitAsync(
+            recorder,
+            sessionId,
+            StartMatch(),
+            Goal(1, 1),
+            Substitute(1) with { InMemberId = _evening.Player(3, 2).Id },
+            new FinishByTimeAction(Guid.NewGuid(), _matchId, 420_000));
+
+        var state = await _evening.Scenario.SendAsync(
+            _evening.Scenario.Organizer,
+            HttpMethod.Put,
+            $"{_evening.Path}/matches/{_matchId}",
+            new MatchReportInput(_evening.Lineup(1), _evening.Lineup(2), [new GoalInput(_evening.Player(1).Id, 60_000)], 420_000));
+
+        var match = Assert.Single(state.Matches);
+        Assert.True(match.IsFinished);
+        Assert.Empty(match.Substitutions);
+        Assert.Empty(match.GuestMemberIds);
+        Assert.Equal(_evening.Lineup(1).ToHashSet(), match.FirstLineup.ToHashSet());
+    }
+
+    [Fact]
     public async Task Submit_Pause_BlocksGoalsUntilResumed()
     {
         var recorder = _evening.Player(3);

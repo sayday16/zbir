@@ -152,6 +152,7 @@ public sealed class GameStateService(ZbirDbContext dbContext, TimeProvider timeP
         MatchFormatState.From(match.Format),
         match.MustHaveWinner,
         [.. match.Players.Where(player => player.StartsOnBench).Select(player => player.MemberId)],
+        [.. match.Players.Where(player => player.IsGuest).Select(player => player.MemberId)],
         [
             .. match.Substitutions
                 .OrderBy(substitution => substitution.Elapsed)

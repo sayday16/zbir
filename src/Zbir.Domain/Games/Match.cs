@@ -165,7 +165,7 @@ public sealed class Match
         }
     }
 
-    public void Substitute(Guid outMemberId, Guid inMemberId, TimeSpan elapsed)
+    public void Substitute(Game game, Guid outMemberId, Guid inMemberId, TimeSpan elapsed)
     {
         EnsureInProgress();
         ArgumentOutOfRangeException.ThrowIfLessThan(elapsed, TimeSpan.Zero);
@@ -178,7 +178,11 @@ public sealed class Match
         EnsureLatest(elapsed);
         EnsureOnField(outMemberId);
 
-        if (SideOf(outMemberId) != SideOf(inMemberId) || IsOnField(inMemberId))
+        if (_players.All(player => player.MemberId != inMemberId))
+        {
+            AddGuest(game, inMemberId, SideOf(outMemberId));
+        }
+        else if (SideOf(outMemberId) != SideOf(inMemberId) || IsOnField(inMemberId))
         {
             throw new ArgumentException("Player is not on the bench of the same team.", nameof(inMemberId));
         }
@@ -197,6 +201,10 @@ public sealed class Match
         }
 
         _substitutions.Remove(last);
+        _players.RemoveAll(player =>
+            player.IsGuest
+            && player.MemberId == last.InMemberId
+            && !_substitutions.Any(substitution => substitution.Involves(player.MemberId)));
     }
 
     public void Pause(DateTimeOffset pausedAt)
@@ -471,6 +479,16 @@ public sealed class Match
         {
             throw new ArgumentException("Both teams need at least one player on the field.", nameof(bench));
         }
+    }
+
+    private void AddGuest(Game game, Guid memberId, MatchSide side)
+    {
+        if (game.Id != GameId || game.Players.All(player => player.MemberId != memberId))
+        {
+            throw new ArgumentException("Guest must play for another team of the same game.", nameof(memberId));
+        }
+
+        _players.Add(MatchPlayer.Guest(Id, memberId, GroupId, side));
     }
 
     private void EnsureClockRuns()

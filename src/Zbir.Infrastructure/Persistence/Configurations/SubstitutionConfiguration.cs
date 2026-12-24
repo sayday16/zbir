@@ -17,11 +17,11 @@ internal sealed class SubstitutionConfiguration : IEntityTypeConfiguration<Subst
         builder.HasOne<MatchPlayer>()
             .WithMany()
             .HasForeignKey(substitution => new { substitution.MatchId, substitution.OutMemberId })
-            .OnDelete(DeleteBehavior.NoAction);
+            .OnDelete(DeleteBehavior.ClientCascade);
 
         builder.HasOne<MatchPlayer>()
             .WithMany()
             .HasForeignKey(substitution => new { substitution.MatchId, substitution.InMemberId })
-            .OnDelete(DeleteBehavior.NoAction);
+            .OnDelete(DeleteBehavior.ClientCascade);
     }
 }

@@ -47,6 +47,7 @@ public sealed record MatchState(
     MatchFormatState Format,
     bool MustHaveWinner,
     IReadOnlyList<Guid> BenchMemberIds,
+    IReadOnlyList<Guid> GuestMemberIds,
     IReadOnlyList<SubstitutionState> Substitutions,
     DateTimeOffset? PausedAt,
     long PausedMs);

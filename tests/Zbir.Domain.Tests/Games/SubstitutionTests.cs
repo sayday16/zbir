@@ -16,8 +16,8 @@ public class SubstitutionTests
     {
         var match = StartMatch();
 
-        match.Substitute(Starter, Spare, Minutes(2));
-        match.Substitute(Spare, Starter, Minutes(5));
+        match.Substitute(_evening.Game, Starter, Spare, Minutes(2));
+        match.Substitute(_evening.Game, Spare, Starter, Minutes(5));
         match.TryFinishByTime(Minutes(7));
 
         Assert.Equal(Minutes(4), match.PlayTimeOf(Starter));
@@ -31,7 +31,7 @@ public class SubstitutionTests
     {
         var match = StartMatch();
         match.ScoreGoal(Starter, Minutes(1));
-        match.Substitute(Starter, Spare, Minutes(2));
+        match.Substitute(_evening.Game, Starter, Spare, Minutes(2));
         match.TryFinishByTime(Minutes(7));
 
         Assert.Equal(new PlayerStatistics(0, 1, 1, 1, Minutes(2), 0), StatisticsOf(match, Starter));
@@ -60,7 +60,7 @@ public class SubstitutionTests
         var match = StartMatch();
 
         Assert.Throws<ArgumentException>(() => match.ScoreGoal(Spare, Minutes(1)));
-        match.Substitute(Starter, Spare, Minutes(2));
+        match.Substitute(_evening.Game, Starter, Spare, Minutes(2));
         Assert.Throws<ArgumentException>(() => match.ScoreGoal(Starter, Minutes(3)));
         match.ScoreGoal(Spare, Minutes(4));
 
@@ -73,12 +73,62 @@ public class SubstitutionTests
         var match = StartMatch();
         match.ScoreGoal(Starter, Minutes(1));
 
-        Assert.Throws<ArgumentException>(() => match.Substitute(Starter, _evening.Player(2, 6).Id, Minutes(2)));
-        Assert.Throws<ArgumentException>(() => match.Substitute(Starter, _evening.Player(1, 2).Id, Minutes(2)));
-        Assert.Throws<ArgumentException>(() => match.Substitute(Spare, Starter, Minutes(2)));
-        Assert.Throws<ArgumentException>(() => match.Substitute(Starter, Spare, Minutes(1)));
-        Assert.Throws<InvalidOperationException>(() => match.Substitute(Starter, Spare, Minutes(7)));
+        Assert.Throws<ArgumentException>(() => match.Substitute(_evening.Game, Starter, _evening.Player(2, 6).Id, Minutes(2)));
+        Assert.Throws<ArgumentException>(() => match.Substitute(_evening.Game, Starter, _evening.Player(1, 2).Id, Minutes(2)));
+        Assert.Throws<ArgumentException>(() => match.Substitute(_evening.Game, Spare, Starter, Minutes(2)));
+        Assert.Throws<ArgumentException>(() => match.Substitute(_evening.Game, Starter, Spare, Minutes(1)));
+        Assert.Throws<InvalidOperationException>(() => match.Substitute(_evening.Game, Starter, Spare, Minutes(7)));
         Assert.Empty(match.Substitutions);
+    }
+
+    [Fact]
+    public void Substitute_PlayerOfSittingTeam_PlaysOnlyThisMatch()
+    {
+        var guest = _evening.Player(3).Id;
+        var match = StartMatch();
+
+        match.Substitute(_evening.Game, Starter, guest, Minutes(2));
+        match.ScoreGoal(guest, Minutes(3));
+        match.Substitute(_evening.Game, guest, Spare, Minutes(4));
+        match.TryFinishByTime(Minutes(7));
+
+        Assert.Equal(new MatchScore(1, 0), match.Score);
+        Assert.Equal(Minutes(2), match.PlayTimeOf(Starter));
+        Assert.Equal(new PlayerStatistics(0, 1, 1, 1, Minutes(2), 0), StatisticsOf(match, guest));
+        Assert.Equal(_evening.Team(3).Id, _evening.Game.Players.Single(player => player.MemberId == guest).TeamId);
+    }
+
+    [Fact]
+    public void Substitute_GuestForOtherSide_Throws()
+    {
+        var guest = _evening.Player(3).Id;
+        var match = StartMatch();
+        match.Substitute(_evening.Game, Starter, guest, Minutes(2));
+        match.Substitute(_evening.Game, guest, Starter, Minutes(3));
+
+        Assert.Throws<ArgumentException>(
+            () => match.Substitute(_evening.Game, _evening.Player(2).Id, guest, Minutes(4)));
+        Assert.Throws<ArgumentException>(
+            () => match.Substitute(_evening.Game, Starter, Guid.NewGuid(), Minutes(4)));
+    }
+
+    [Fact]
+    public void UndoLastSubstitution_Guest_LeavesMatchOnlyAfterFirstEntry()
+    {
+        var guest = _evening.Player(3).Id;
+        var match = StartMatch();
+        match.Substitute(_evening.Game, Starter, guest, Minutes(2));
+        match.Substitute(_evening.Game, guest, Starter, Minutes(3));
+        match.Substitute(_evening.Game, Starter, guest, Minutes(4));
+
+        match.UndoLastSubstitution();
+        Assert.Contains(match.Players, player => player.MemberId == guest);
+        match.UndoLastSubstitution();
+        match.UndoLastSubstitution();
+
+        Assert.DoesNotContain(match.Players, player => player.MemberId == guest);
+        match.Substitute(_evening.Game, _evening.Player(2).Id, guest, Minutes(5));
+        Assert.Equal(MatchSide.Second, match.Players.Single(player => player.MemberId == guest).Side);
     }
 
     [Fact]
@@ -86,7 +136,7 @@ public class SubstitutionTests
     {
         var match = StartMatch();
         Assert.Throws<InvalidOperationException>(match.UndoLastSubstitution);
-        match.Substitute(Starter, Spare, Minutes(2));
+        match.Substitute(_evening.Game, Starter, Spare, Minutes(2));
         match.ScoreGoal(Spare, Minutes(3));
 
         Assert.Throws<InvalidOperationException>(match.UndoLastSubstitution);
@@ -101,7 +151,7 @@ public class SubstitutionTests
     public void Correct_WithSubstitutions_ReplacesThem()
     {
         var match = StartMatch();
-        match.Substitute(Starter, Spare, Minutes(2));
+        match.Substitute(_evening.Game, Starter, Spare, Minutes(2));
         match.TryFinishByTime(Minutes(7));
 
         match.Correct(Report([new ReportedSubstitution(Starter, Spare, Minutes(4))]));
@@ -114,7 +164,7 @@ public class SubstitutionTests
     public void ScoreGoal_EarlierThanSubstitution_Throws()
     {
         var match = StartMatch();
-        match.Substitute(Starter, Spare, Minutes(2));
+        match.Substitute(_evening.Game, Starter, Spare, Minutes(2));
 
         Assert.Throws<ArgumentException>(() => match.ScoreGoal(Spare, Minutes(1)));
     }

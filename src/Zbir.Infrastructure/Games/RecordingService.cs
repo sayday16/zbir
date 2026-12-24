@@ -228,7 +228,7 @@ public sealed class RecordingService(ZbirDbContext dbContext, TimeProvider timeP
     {
         var match = evening.FindLatestMatch(action.MatchId);
         var elapsed = GameRules.ToElapsed(action.ElapsedMs);
-        GameRules.Apply(() => match.Substitute(action.OutMemberId, action.InMemberId, elapsed));
+        GameRules.Apply(() => match.Substitute(evening.Game, action.OutMemberId, action.InMemberId, elapsed));
     }
 
     private static void FinishByTime(Evening evening, FinishByTimeAction action)

@@ -196,6 +196,9 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("GroupId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("IsGuest")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("Side")
                         .HasColumnType("integer");
 
