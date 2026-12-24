@@ -214,5 +214,5 @@ export class GameStore {
 }
 
 function isCurrentVersion(state: GameState): boolean {
-  return !!state.format && state.matches.every(match => match.format && match.substitutions);
+  return !!state.format && state.matches.every(match => match.format && match.guestMemberIds);
 }

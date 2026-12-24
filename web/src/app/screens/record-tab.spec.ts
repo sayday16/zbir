@@ -85,6 +85,22 @@ describe('RecordTab', () => {
     expect(page.textContent).not.toContain('Матч на паузі');
   });
 
+  it('lets a player of the sitting team enter for one match', async () => {
+    await open(createMatch({ startedAt: new Date(Date.now() - 5000).toISOString() }));
+    const page = fixture.nativeElement as HTMLElement;
+    press('Заміна');
+    await fixture.whenStable();
+    press(context.nameOf('a1'));
+    await fixture.whenStable();
+    expect(page.textContent).toContain('команда 3');
+    expect(page.textContent).not.toContain('команда 2');
+
+    press(context.nameOf('c1'));
+    await fixture.whenStable();
+    expect(matches()[0]!.guestMemberIds).toEqual(['c1']);
+    expect(page.querySelector('.field')!.textContent).toContain(context.nameOf('c1'));
+  });
+
   it('asks before cancelling the start', async () => {
     await open(createMatch());
     press('Скасувати початок');

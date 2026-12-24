@@ -33,7 +33,7 @@ export function applyAction(state: GameState, action: RecorderAction): GameState
     case 'undoGoal':
       return changeLatest(state, action.matchId, undoGoal);
     case 'substitute':
-      return changeLatest(state, action.matchId, match => substitute(match, action));
+      return changeLatest(state, action.matchId, match => substitute(match, action, state.teams));
     case 'undoSubstitution':
       return changeLatest(state, action.matchId, undoSubstitution);
     case 'pauseMatch':

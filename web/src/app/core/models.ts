@@ -69,6 +69,7 @@ export interface Match {
   format: MatchFormat;
   mustHaveWinner: boolean;
   benchMemberIds: string[];
+  guestMemberIds: string[];
   substitutions: Substitution[];
   pausedAt: string | null;
   pausedMs: number;

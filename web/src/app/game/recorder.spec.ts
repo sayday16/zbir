@@ -217,6 +217,30 @@ describe('Recorder', () => {
     expect(server.state.matches[0]).toMatchObject({ substitutions: [], goals: [], benchMemberIds: ['a2', 'b2'] });
   });
 
+  it('takes a guest for one match and removes the guest with undo', async () => {
+    await open(2);
+    server.fault = 'noRequest';
+    goTo(1000);
+    recorder.substitute('b1', 'c1');
+    goTo(2000);
+    recorder.score('c1');
+    expect(match()).toMatchObject({ secondScore: 1, guestMemberIds: ['c1'], secondLineup: ['b1', 'b2', 'c1'] });
+    expect(store.state()!.teams[2]!.memberIds).toEqual(['c1', 'c2']);
+
+    goTo(3000);
+    recorder.undo();
+    goTo(4000);
+    recorder.undo();
+    expect(match()).toMatchObject({ guestMemberIds: [], benchMemberIds: [], secondLineup: ['b1', 'b2'] });
+    goTo(5000);
+    recorder.substitute('a1', 'b1');
+    expect(match().substitutions).toEqual([]);
+
+    server.fault = null;
+    await store.sync();
+    expect(store.state()!.matches[0]!.secondLineup).toEqual(['b1', 'b2']);
+  });
+
   it('does not substitute when the time is over', async () => {
     await open(2);
     server.state = { ...server.state, matches: [createMatch({ benchMemberIds: ['a2'] })] };

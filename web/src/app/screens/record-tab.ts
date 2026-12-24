@@ -7,7 +7,7 @@ import { Telegram } from '../core/telegram';
 import { GameContext } from '../game/game-context';
 import { formatText } from '../game/match-format';
 import { canMove, latestMatch, regularTimeMs } from '../game/match-rules';
-import { onBench, onField, suggestBench } from '../game/substitutions';
+import { guestTeams, onBench, onField, suggestBench } from '../game/substitutions';
 import { ScreenLock } from './screen-lock';
 
 type Panel = 'move' | 'handOver' | 'substitute';
@@ -27,14 +27,30 @@ type Panel = 'move' | 'handOver' | 'substitute';
           @if (canSubstitute()) {
             @if (leavingId(); as leaving) {
               <h2>Хто заходить замість: {{ context.nameOf(leaving) }}?</h2>
-              <div class="chips">
-                @for (id of benchFor(leaving); track id) {
-                  <button type="button" (click)="substitute(leaving, id)">{{ context.nameOf(id) }}</button>
+              @if (benchFor(leaving); as bench) {
+                @if (bench.length > 0) {
+                  <h3>Лавка своєї команди</h3>
+                  <div class="chips">
+                    @for (id of bench; track id) {
+                      <button type="button" (click)="substitute(leaving, id)">{{ context.nameOf(id) }}</button>
+                    }
+                  </div>
                 }
-              </div>
+              }
+              @for (team of guests(); track team.id) {
+                <h3>Не грають, команда {{ team.number }}</h3>
+                <div class="chips">
+                  @for (id of team.memberIds; track id) {
+                    <button type="button" (click)="substitute(leaving, id)">{{ context.nameOf(id) }}</button>
+                  }
+                </div>
+              }
+              @if (guests().length > 0) {
+                <p class="hint">Гравець іншої команди зайде лише на цей матч, склади на вечір не зміняться.</p>
+              }
             } @else {
               <h2>Хто виходить?</h2>
-              @for (side of sidesWithBench(); track side.teamId) {
+              @for (side of sidesToChange(); track side.teamId) {
                 <h3>Команда {{ context.teamNumber(side.teamId) }}</h3>
                 <div class="chips">
                   @for (id of side.memberIds; track id) {
@@ -135,7 +151,7 @@ type Panel = 'move' | 'handOver' | 'substitute';
               </div>
             }
           </div>
-          @if (recorder().isMine() && canSubstitute() && sidesWithBench().length > 0) {
+          @if (recorder().isMine() && canSubstitute() && sidesToChange().length > 0) {
             <button type="button" class="wide" (click)="panel.set('substitute')">Заміна</button>
           }
           @if (recorder().isMine() && !current.pausedAt && recorder().phase(current) === 'grace') {
@@ -281,10 +297,16 @@ export class RecordTab {
       .filter(team => team.bench.length > 0);
   });
 
-  protected readonly sidesWithBench = computed(() => {
+  protected readonly guests = computed(() => {
     const match = this.match();
 
-    return match ? this.sides(match).filter(side => side.bench.length > 0) : [];
+    return match ? guestTeams(this.game().teams, match) : [];
+  });
+
+  protected readonly sidesToChange = computed(() => {
+    const match = this.match();
+
+    return match ? this.sides(match).filter(side => side.bench.length > 0 || this.guests().length > 0) : [];
   });
 
   protected readonly canSubstitute = computed(() => {
@@ -387,7 +409,7 @@ export class RecordTab {
   }
 
   protected benchFor(memberId: string): string[] {
-    return this.sidesWithBench().find(side => side.memberIds.includes(memberId))?.bench ?? [];
+    return this.sidesToChange().find(side => side.memberIds.includes(memberId))?.bench ?? [];
   }
 
   protected sit(teamId: string, memberId: string): void {

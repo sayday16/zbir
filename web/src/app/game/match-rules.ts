@@ -1,5 +1,5 @@
 import { GameState, Goal, Match, RecorderAction, Substitution, Team, TeamPair } from '../core/models';
-import { lastEvent, onBench, onField } from './substitutions';
+import { guestTeams, lastEvent, onBench, onField } from './substitutions';
 
 export const OPENING_NUMBER = 1;
 export const MAX_SIZE_GAP_AFTER_MOVE = 2;
@@ -67,6 +67,7 @@ export function startMatch({ matches, teams, format }: GameState, action: StartM
     format,
     mustHaveWinner: mustHaveWinner(number, teams),
     benchMemberIds: [...first.memberIds, ...second.memberIds].filter(id => !starters.flat().includes(id)),
+    guestMemberIds: [],
     substitutions: [],
     pausedAt: null,
     pausedMs: 0
@@ -114,19 +115,55 @@ export function scoreGoal(match: Match, memberId: string, elapsedMs: number): Ma
   return isDecided ? finish(scored, elapsedMs) : scored;
 }
 
-export function substitute(match: Match, substitution: Substitution): Match {
+export function substitute(current: Match, substitution: Substitution, teams: Team[]): Match {
+  const match = withGuest(current, substitution, teams);
   const { outMemberId, inMemberId, elapsedMs } = substitution;
   const lineup = [match.firstLineup, match.secondLineup].find(ids => onField(ids, match).includes(outMemberId));
   const isLatest = isLaterThanEvents(match, elapsedMs);
   const isOver = elapsedMs >= regularTimeMs(match) && !needsGoldenGoal(match);
 
   return match.isFinished || isOver || !isLatest || !lineup || !onBench(lineup, match).includes(inMemberId)
-    ? match
+    ? current
     : { ...match, substitutions: [...match.substitutions, { outMemberId, inMemberId, elapsedMs }] };
 }
 
 export function undoSubstitution(match: Match): Match {
-  return !match.isFinished && lastEvent(match)?.substitution ? { ...match, substitutions: match.substitutions.slice(0, -1) } : match;
+  const last = lastEvent(match)?.substitution;
+
+  if (match.isFinished || !last) {
+    return match;
+  }
+
+  const substitutions = match.substitutions.slice(0, -1);
+  const isGuestGone =
+    match.guestMemberIds.includes(last.inMemberId) &&
+    substitutions.every(({ inMemberId }) => inMemberId !== last.inMemberId);
+  const without = (ids: string[]) => (isGuestGone ? ids.filter(id => id !== last.inMemberId) : ids);
+
+  return {
+    ...match,
+    substitutions,
+    firstLineup: without(match.firstLineup),
+    secondLineup: without(match.secondLineup),
+    benchMemberIds: without(match.benchMemberIds),
+    guestMemberIds: without(match.guestMemberIds)
+  };
+}
+
+function withGuest(match: Match, { outMemberId, inMemberId }: Substitution, teams: Team[]): Match {
+  if (!guestTeams(teams, match).some(team => team.memberIds.includes(inMemberId))) {
+    return match;
+  }
+
+  const join = (lineup: string[]) => (lineup.includes(outMemberId) ? [...lineup, inMemberId] : lineup);
+
+  return {
+    ...match,
+    firstLineup: join(match.firstLineup),
+    secondLineup: join(match.secondLineup),
+    benchMemberIds: [...match.benchMemberIds, inMemberId],
+    guestMemberIds: [...match.guestMemberIds, inMemberId]
+  };
 }
 
 export function finishByTime(match: Match, elapsedMs: number): Match {

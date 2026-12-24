@@ -17,6 +17,14 @@ export function onBench(lineup: string[], match: Field): string[] {
   return lineup.filter(id => !field.includes(id));
 }
 
+export function guestTeams(teams: Team[], match: Pick<Match, 'firstLineup' | 'secondLineup'>): Team[] {
+  const lineup = [...match.firstLineup, ...match.secondLineup];
+
+  return teams
+    .map(team => ({ ...team, memberIds: team.memberIds.filter(id => !lineup.includes(id)) }))
+    .filter(team => team.memberIds.length > 0);
+}
+
 export function hasPlayed(memberId: string, { benchMemberIds, substitutions }: Field): boolean {
   return !benchMemberIds.includes(memberId) || substitutions.some(({ inMemberId }) => inMemberId === memberId);
 }

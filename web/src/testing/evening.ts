@@ -48,6 +48,7 @@ export function createMatch(changes: Partial<Match> = {}): Match {
     format: FORMAT,
     mustHaveWinner: changes.number === 1,
     benchMemberIds: [],
+    guestMemberIds: [],
     substitutions: [],
     pausedAt: null,
     pausedMs: 0,
