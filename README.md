@@ -164,12 +164,13 @@ Requirements: everything from [Manage payments](#manage-payments) and a bot crea
    ```
 
 4. Add the bot to the group chat and send the printed `/connect` message there. Whoever sends it becomes the organizer.
-5. Every player presses the join button and sends a full name. The organizer approves it in a private chat with the bot.
+5. Every player presses the join button, sends a full name and confirms it. The organizer approves it in a private chat with the bot.
 
 | Command | Where | Result |
 | --- | --- | --- |
 | `/balance` | Private chat | Debt and the time of the last payment import |
 | `/requests` | Private chat, organizer | Players waiting for approval |
+| `/join` | Group chat | The join button for new players |
 | `/poll` | Group chat, organizer | The poll for the next game now |
 
 The worker posts a missed poll after it starts again, if the game has not begun. With a monobank token it also imports payments every five minutes. Run only one worker with the same bot token.

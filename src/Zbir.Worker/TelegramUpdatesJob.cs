@@ -18,7 +18,10 @@ public sealed class TelegramUpdatesJob(
         new("requests", "Заявки гравців (для організатора)")
     ];
 
-    private static readonly BotCommand[] GroupAdminCommands = [new("poll", "Запустити голосувалку зараз")];
+    private static readonly BotCommand[] GroupCommands = [new("join", "Приєднатися до групи")];
+
+    private static readonly BotCommand[] GroupAdminCommands =
+        [.. GroupCommands, new("poll", "Запустити голосувалку зараз")];
 
     protected override async Task RunOnceAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
@@ -27,6 +30,10 @@ public sealed class TelegramUpdatesJob(
         await bot.SetMyCommands(
             PrivateCommands,
             new BotCommandScopeAllPrivateChats(),
+            cancellationToken: cancellationToken);
+        await bot.SetMyCommands(
+            GroupCommands,
+            new BotCommandScopeAllGroupChats(),
             cancellationToken: cancellationToken);
         await bot.SetMyCommands(
             GroupAdminCommands,

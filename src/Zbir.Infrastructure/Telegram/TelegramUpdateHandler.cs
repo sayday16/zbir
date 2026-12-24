@@ -63,6 +63,10 @@ public sealed class TelegramUpdateHandler(
         {
             await groupChats.ConnectAsync(message, command.Argument, cancellationToken);
         }
+        else if (command?.Name == "join")
+        {
+            await groupChats.ShowJoinButtonAsync(message, cancellationToken);
+        }
         else if (command?.Name == "poll")
         {
             await polls.SendByOrganizerAsync(message, cancellationToken);

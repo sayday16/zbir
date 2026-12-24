@@ -51,6 +51,27 @@ public sealed class GroupChatServiceTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Join_AnyoneInConnectedChat_SendsButton()
+    {
+        await _scenario.ConnectAsync();
+
+        await _scenario.WriteToGroupAsync(TelegramScenario.NewTelegramId(), $"/join@{FakeBot.Username}");
+
+        Assert.Equal(2, _scenario.Bot.Messages.Count(message => message.ChatId?.Identifier == _scenario.ChatId));
+        Assert.EndsWith(
+            $"?start=join_{_scenario.Group.Id:N}",
+            _scenario.FindButton("Приєднатися").Url);
+    }
+
+    [Fact]
+    public async Task Join_UnknownChat_SendsNoButton()
+    {
+        await _scenario.WriteToGroupAsync(_scenario.OrganizerId, "/join");
+
+        Assert.Null(_scenario.Bot.LastMessageTo(_scenario.ChatId).ReplyMarkup);
+    }
+
+    [Fact]
     public async Task Migration_ToSupergroup_KeepsConnection()
     {
         await _scenario.ConnectAsync();
