@@ -68,7 +68,7 @@ export class GameStore {
     this.clock = new ServerClock(saved?.clockOffsetMs);
 
     if (saved) {
-      this.confirmed.set(saved.state.format ? saved.state : null);
+      this.confirmed.set(isCurrentVersion(saved.state) ? saved.state : null);
       this.queue.set(saved.pending);
       this.refusals.set(saved.unapplied);
     }
@@ -211,4 +211,8 @@ export class GameStore {
       } satisfies SavedGame);
     }
   }
+}
+
+function isCurrentVersion(state: GameState): boolean {
+  return !!state.format && state.matches.every(match => match.format && match.substitutions);
 }

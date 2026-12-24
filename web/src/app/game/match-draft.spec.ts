@@ -15,7 +15,9 @@ describe('match draft', () => {
       firstLineup: ['a1', 'a2'],
       secondLineup: ['b1', 'b2'],
       goals: [{ memberId: 'a1', elapsedMs: 185_700 }],
-      durationMs: 420_000
+      durationMs: 420_000,
+      benchMemberIds: [],
+      substitutions: []
     });
   });
 
@@ -39,6 +41,29 @@ describe('match draft', () => {
     expect(findProblem(change({ goals, format: LONG_FORMAT, duration: '55:00' }))).toBeNull();
     expect(findProblem(change({ goals }))).toContain('до 2 голів');
     expect(findProblem(change({ duration: '7:01' }))).toBe('Матч триває не довше за 7 хв.');
+  });
+
+  it('checks the bench and substitutions', () => {
+    const swap = { id: '1', outMemberId: 'a1', inMemberId: 'a2', time: '4:00', savedMs: null };
+    const back = { ...swap, id: '2', outMemberId: 'a2', inMemberId: 'a1' };
+    const bench = { fieldLimit: 1, benchMemberIds: ['a2', 'b2'] };
+
+    expect(findProblem(change({ fieldLimit: 1 }))).toContain('починав на лавці');
+    expect(findProblem(change({ ...bench, substitutions: [swap] }))).toBeNull();
+    expect(findProblem(change({ ...bench, substitutions: [back] }))).toContain('Перевір заміни');
+    expect(findProblem(change({ ...bench, substitutions: [{ ...swap, inMemberId: 'b2' }] }))).toContain('Перевір заміни');
+    expect(findProblem(change({ ...bench, substitutions: [{ ...swap, time: '' }] }))).toContain('Час заміни');
+    expect(findProblem(change({ ...bench, substitutions: [{ ...swap, time: '7:30' }] }))).toContain('пізніше');
+    expect(findProblem(change({ ...bench, benchMemberIds: ['a1', 'b2'] }))).toContain('увесь матч');
+    expect(reportOf(change({ ...bench, substitutions: [swap, back] })).substitutions.map(item => item.elapsedMs)).toEqual([
+      240_000, 240_001
+    ]);
+  });
+
+  it('lets an old match keep its whole lineup on the field', () => {
+    const old = createMatch({ ...finished, format: { ...LONG_FORMAT, playersOnField: 1 } });
+
+    expect(findProblem(draftOf(old))).toBeNull();
   });
 
   it.each([

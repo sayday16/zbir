@@ -46,6 +46,12 @@ export interface Goal {
   elapsedMs: number | null;
 }
 
+export interface Substitution {
+  outMemberId: string;
+  inMemberId: string;
+  elapsedMs: number;
+}
+
 export interface Match {
   id: string;
   number: number;
@@ -62,6 +68,10 @@ export interface Match {
   winnerTeamId: string | null;
   format: MatchFormat;
   mustHaveWinner: boolean;
+  benchMemberIds: string[];
+  substitutions: Substitution[];
+  pausedAt: string | null;
+  pausedMs: number;
 }
 
 export interface Recording {
@@ -91,10 +101,29 @@ export interface GameState {
 }
 
 export type RecorderAction =
-  | { type: 'startMatch'; id: string; matchId: string; firstTeamId: string; secondTeamId: string; startedAt: string }
+  | {
+      type: 'startMatch';
+      id: string;
+      matchId: string;
+      firstTeamId: string;
+      secondTeamId: string;
+      startedAt: string;
+      benchMemberIds?: string[] | null;
+    }
   | { type: 'cancelMatch'; id: string; matchId: string }
   | { type: 'scoreGoal'; id: string; matchId: string; memberId: string; elapsedMs: number }
   | { type: 'undoGoal'; id: string; matchId: string }
+  | {
+      type: 'substitute';
+      id: string;
+      matchId: string;
+      outMemberId: string;
+      inMemberId: string;
+      elapsedMs: number;
+    }
+  | { type: 'undoSubstitution'; id: string; matchId: string }
+  | { type: 'pauseMatch'; id: string; matchId: string; pausedAt: string }
+  | { type: 'resumeMatch'; id: string; matchId: string; resumedAt: string }
   | { type: 'finishByTime'; id: string; matchId: string; elapsedMs: number }
   | { type: 'movePlayer'; id: string; memberId: string; teamId: string }
   | { type: 'handOver'; id: string; memberId: string };
@@ -121,6 +150,8 @@ export interface MatchReport {
   secondLineup: string[];
   goals: Goal[];
   durationMs: number | null;
+  benchMemberIds: string[];
+  substitutions: Substitution[];
 }
 
 export interface PlayedMatch {

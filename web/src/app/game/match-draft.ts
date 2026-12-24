@@ -1,11 +1,20 @@
 import { formatElapsed, parseElapsed } from '../core/format';
-import { Match, MatchFormat, MatchReport, Team } from '../core/models';
+import { Match, MatchFormat, MatchReport, Substitution, Team } from '../core/models';
 import { goalsText } from './match-format';
 import { regularTimeMs } from './match-rules';
+import { hasPlayed, onBench, onField } from './substitutions';
 
 export interface GoalDraft {
   id: string;
   memberId: string;
+  time: string;
+  savedMs: number | null;
+}
+
+export interface SubstitutionDraft {
+  id: string;
+  outMemberId: string;
+  inMemberId: string;
   time: string;
   savedMs: number | null;
 }
@@ -18,6 +27,9 @@ export interface MatchDraft {
   firstLineup: string[];
   secondLineup: string[];
   goals: GoalDraft[];
+  benchMemberIds: string[];
+  substitutions: SubstitutionDraft[];
+  fieldLimit: number;
   duration: string;
   savedDurationMs: number | null;
   format: MatchFormat;
@@ -25,6 +37,8 @@ export interface MatchDraft {
 }
 
 export function draftOf(match: Match): MatchDraft {
+  const starters = [match.firstLineup, match.secondLineup].map(lineup => startersOf(lineup, match).length);
+
   return {
     matchId: match.id,
     number: match.number,
@@ -38,6 +52,15 @@ export function draftOf(match: Match): MatchDraft {
       time: timeText(goal.elapsedMs),
       savedMs: goal.elapsedMs
     })),
+    benchMemberIds: match.benchMemberIds,
+    substitutions: match.substitutions.map(({ outMemberId, inMemberId, elapsedMs }) => ({
+      id: crypto.randomUUID(),
+      outMemberId,
+      inMemberId,
+      time: timeText(elapsedMs),
+      savedMs: elapsedMs
+    })),
+    fieldLimit: Math.max(match.format.playersOnField, ...starters),
     duration: timeText(match.durationMs),
     savedDurationMs: match.durationMs,
     format: match.format,
@@ -58,6 +81,9 @@ export function newDraft(
     firstLineup: first.memberIds,
     secondLineup: second.memberIds,
     goals: [],
+    benchMemberIds: [],
+    substitutions: [],
+    fieldLimit: format.playersOnField,
     duration: '',
     savedDurationMs: null,
     format,
@@ -114,9 +140,54 @@ export function findProblem(draft: MatchDraft): string | null {
       : `Матч триває не довше за ${minutes} хв.`;
   }
 
-  return durationMs !== null && draft.goals.some(goal => (goalTime(goal, durationMs) ?? 0) > durationMs)
-    ? 'Гол не може бути пізніше за кінець матчу.'
-    : null;
+  if (durationMs !== null && draft.goals.some(goal => (eventTime(goal, durationMs) ?? 0) > durationMs)) {
+    return 'Гол не може бути пізніше за кінець матчу.';
+  }
+
+  return findFieldProblem(draft, durationMs);
+}
+
+function findFieldProblem(draft: MatchDraft, durationMs: number | null): string | null {
+  const lineups = [draft.firstLineup, draft.secondLineup];
+  const starters = lineups.map(lineup => startersOf(lineup, draft).length);
+
+  if (starters.some(count => count > draft.fieldLimit)) {
+    return `Одночасно на полі з команди може бути не більше ніж ${draft.fieldLimit}. Познач, хто починав на лавці.`;
+  }
+
+  if (starters.includes(0)) {
+    return 'У кожній команді хтось має починати на полі.';
+  }
+
+  if (draft.substitutions.some(item => parseElapsed(item.time) === null)) {
+    return 'Час заміни запиши як 3:20.';
+  }
+
+  const report = reportOf(draft);
+
+  if (durationMs !== null && report.substitutions.some(item => item.elapsedMs > durationMs)) {
+    return 'Заміна не може бути пізніше за кінець матчу.';
+  }
+
+  const isPossible = report.substitutions.every(({ outMemberId, inMemberId }, index) => {
+    const before = { ...report, substitutions: report.substitutions.slice(0, index) };
+
+    return lineups.some(
+      lineup => onField(lineup, before).includes(outMemberId) && onBench(lineup, before).includes(inMemberId)
+    );
+  });
+
+  if (!isPossible) {
+    return 'Перевір заміни: виходить гравець з поля, заходить гравець з лавки тієї ж команди.';
+  }
+
+  return report.goals.every(goal => hasPlayed(goal.memberId, report))
+    ? null
+    : 'Гол не міг забити гравець, який увесь матч був на лавці.';
+}
+
+function startersOf(lineup: string[], { benchMemberIds }: Pick<MatchDraft, 'benchMemberIds'>): string[] {
+  return lineup.filter(id => !benchMemberIds.includes(id));
 }
 
 export function reportOf(draft: MatchDraft): MatchReport {
@@ -125,13 +196,32 @@ export function reportOf(draft: MatchDraft): MatchReport {
   return {
     firstLineup: draft.firstLineup,
     secondLineup: draft.secondLineup,
-    goals: draft.goals.map(goal => ({ memberId: goal.memberId, elapsedMs: goalTime(goal, durationMs) })),
-    durationMs
+    goals: draft.goals.map(goal => ({ memberId: goal.memberId, elapsedMs: eventTime(goal, durationMs) })),
+    durationMs,
+    benchMemberIds: draft.benchMemberIds,
+    substitutions: substitutionsOf(draft, durationMs)
   };
 }
 
-function goalTime(goal: GoalDraft, durationMs: number | null): number | null {
-  const elapsedMs = toMilliseconds(goal.time, goal.savedMs);
+function substitutionsOf(draft: MatchDraft, durationMs: number | null): Substitution[] {
+  const ordered = draft.substitutions
+    .map(item => ({
+      outMemberId: item.outMemberId,
+      inMemberId: item.inMemberId,
+      elapsedMs: eventTime(item, durationMs) ?? 0
+    }))
+    .sort((left, right) => left.elapsedMs - right.elapsedMs);
+  let previousMs = -1;
+
+  return ordered.map(item => {
+    previousMs = Math.max(previousMs + 1, item.elapsedMs);
+
+    return { ...item, elapsedMs: previousMs };
+  });
+}
+
+function eventTime(event: { time: string; savedMs: number | null }, durationMs: number | null): number | null {
+  const elapsedMs = toMilliseconds(event.time, event.savedMs);
 
   return elapsedMs !== null && durationMs !== null && formatElapsed(elapsedMs) === formatElapsed(durationMs)
     ? Math.min(elapsedMs, durationMs)

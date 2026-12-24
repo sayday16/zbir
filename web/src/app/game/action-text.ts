@@ -1,4 +1,4 @@
-import { formatElapsed } from '../core/format';
+import { formatElapsed, formatTime } from '../core/format';
 import { RecorderAction } from '../core/models';
 import { GameContext } from './game-context';
 
@@ -12,6 +12,14 @@ export function actionText(action: RecorderAction, context: GameContext): string
       return `Гол ${formatElapsed(action.elapsedMs)}: ${context.nameOf(action.memberId)}${matchText(action.matchId, context)}`;
     case 'undoGoal':
       return `Скасовано останній гол${matchText(action.matchId, context)}`;
+    case 'substitute':
+      return `Заміна ${formatElapsed(action.elapsedMs)}: ${context.nameOf(action.inMemberId)} замість ${context.nameOf(action.outMemberId)}${matchText(action.matchId, context)}`;
+    case 'undoSubstitution':
+      return `Скасовано останню заміну${matchText(action.matchId, context)}`;
+    case 'pauseMatch':
+      return `Пауза о ${formatTime(action.pausedAt)}${matchText(action.matchId, context)}`;
+    case 'resumeMatch':
+      return `Продовжено о ${formatTime(action.resumedAt)}${matchText(action.matchId, context)}`;
     case 'finishByTime':
       return `Кінець за часом${matchText(action.matchId, context)}`;
     case 'movePlayer':

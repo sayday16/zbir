@@ -1,4 +1,5 @@
-import { GameState, Goal, Match, RecorderAction, Team, TeamPair } from '../core/models';
+import { GameState, Goal, Match, RecorderAction, Substitution, Team, TeamPair } from '../core/models';
+import { lastEvent, onBench, onField } from './substitutions';
 
 export const OPENING_NUMBER = 1;
 export const MAX_SIZE_GAP_AFTER_MOVE = 2;
@@ -41,6 +42,12 @@ export function startMatch({ matches, teams, format }: GameState, action: StartM
     return null;
   }
 
+  const starters = [first, second].map(team => startersOf(team, action.benchMemberIds, format.playersOnField));
+
+  if (starters.some(ids => ids.length === 0)) {
+    return null;
+  }
+
   const number = (latestMatch(matches)?.number ?? OPENING_NUMBER - 1) + 1;
 
   return {
@@ -58,16 +65,46 @@ export function startMatch({ matches, teams, format }: GameState, action: StartM
     isFinished: false,
     winnerTeamId: null,
     format,
-    mustHaveWinner: mustHaveWinner(number, teams)
+    mustHaveWinner: mustHaveWinner(number, teams),
+    benchMemberIds: [...first.memberIds, ...second.memberIds].filter(id => !starters.flat().includes(id)),
+    substitutions: [],
+    pausedAt: null,
+    pausedMs: 0
   };
+}
+
+function startersOf(team: Team, bench: string[] | null | undefined, playersOnField: number): string[] {
+  return bench ? team.memberIds.filter(id => !bench.includes(id)).slice(0, playersOnField) : team.memberIds;
+}
+
+function isLaterThanEvents(match: Match, elapsedMs: number): boolean {
+  return [...match.goals, ...match.substitutions].every(
+    event => event.elapsedMs !== null && event.elapsedMs < elapsedMs
+  );
+}
+
+export function elapsedAt(match: Match, nowMs: number): number {
+  return match.startedAt ? Math.max(0, nowMs - Date.parse(match.startedAt) - match.pausedMs) : 0;
+}
+
+export function pauseMatch(match: Match, pausedAt: string): Match {
+  const isOver = elapsedAt(match, Date.parse(pausedAt)) >= regularTimeMs(match) && !needsGoldenGoal(match);
+
+  return match.isFinished || match.pausedAt || isOver ? match : { ...match, pausedAt };
+}
+
+export function resumeMatch(match: Match, resumedAt: string): Match {
+  const pauseMs = match.pausedAt ? Date.parse(resumedAt) - Date.parse(match.pausedAt) : -1;
+
+  return match.isFinished || pauseMs < 0 ? match : { ...match, pausedAt: null, pausedMs: match.pausedMs + pauseMs };
 }
 
 export function scoreGoal(match: Match, memberId: string, elapsedMs: number): Match {
   const isGoldenGoal = elapsedMs >= regularTimeMs(match);
-  const isPlaying = match.firstLineup.includes(memberId) || match.secondLineup.includes(memberId);
-  const isLatest = match.goals.every(goal => goal.elapsedMs !== null && goal.elapsedMs < elapsedMs);
+  const isPlaying = [match.firstLineup, match.secondLineup].some(lineup => onField(lineup, match).includes(memberId));
+  const isStopped = match.isFinished || match.pausedAt !== null;
 
-  if (match.isFinished || !isPlaying || !isLatest || (isGoldenGoal && !needsGoldenGoal(match))) {
+  if (isStopped || !isPlaying || !isLaterThanEvents(match, elapsedMs) || (isGoldenGoal && !needsGoldenGoal(match))) {
     return match;
   }
 
@@ -77,8 +114,23 @@ export function scoreGoal(match: Match, memberId: string, elapsedMs: number): Ma
   return isDecided ? finish(scored, elapsedMs) : scored;
 }
 
+export function substitute(match: Match, substitution: Substitution): Match {
+  const { outMemberId, inMemberId, elapsedMs } = substitution;
+  const lineup = [match.firstLineup, match.secondLineup].find(ids => onField(ids, match).includes(outMemberId));
+  const isLatest = isLaterThanEvents(match, elapsedMs);
+  const isOver = elapsedMs >= regularTimeMs(match) && !needsGoldenGoal(match);
+
+  return match.isFinished || isOver || !isLatest || !lineup || !onBench(lineup, match).includes(inMemberId)
+    ? match
+    : { ...match, substitutions: [...match.substitutions, { outMemberId, inMemberId, elapsedMs }] };
+}
+
+export function undoSubstitution(match: Match): Match {
+  return !match.isFinished && lastEvent(match)?.substitution ? { ...match, substitutions: match.substitutions.slice(0, -1) } : match;
+}
+
 export function finishByTime(match: Match, elapsedMs: number): Match {
-  return match.isFinished || elapsedMs < regularTimeMs(match) || needsGoldenGoal(match)
+  return match.isFinished || match.pausedAt || elapsedMs < regularTimeMs(match) || needsGoldenGoal(match)
     ? match
     : finish(match, regularTimeMs(match));
 }

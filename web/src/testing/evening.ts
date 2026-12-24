@@ -47,6 +47,10 @@ export function createMatch(changes: Partial<Match> = {}): Match {
     winnerTeamId: null,
     format: FORMAT,
     mustHaveWinner: changes.number === 1,
+    benchMemberIds: [],
+    substitutions: [],
+    pausedAt: null,
+    pausedMs: 0,
     ...changes
   };
 }

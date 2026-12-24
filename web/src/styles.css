@@ -438,6 +438,22 @@ h2[class^='team-'] {
   gap: 8px;
 }
 
+.chips [aria-pressed='true'] {
+  background: var(--button-color);
+  color: var(--button-text-color);
+}
+
+.bench {
+  display: grid;
+  gap: 8px;
+}
+
+.substitution {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
 .goal {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 84px auto;

@@ -51,6 +51,12 @@ import { MatchEditor } from './match-editor';
           @if (match.goals.length > 0) {
             <p>{{ goalsText(match) }}</p>
           }
+          @for (item of match.substitutions; track item.elapsedMs) {
+            <p class="hint">
+              Заміна {{ formatElapsed(item.elapsedMs) }}: {{ context.nameOf(item.inMemberId) }} замість
+              {{ context.nameOf(item.outMemberId) }}
+            </p>
+          }
           @if (game().isOrganizer && match.isFinished) {
             <button type="button" (click)="draft.set(draftOf(match))">Виправити</button>
           }
@@ -80,6 +86,7 @@ export class MatchesTab {
 
   protected readonly draftOf = draftOf;
   protected readonly formatTime = formatTime;
+  protected readonly formatElapsed = formatElapsed;
 
   constructor() {
     effect(() => {
