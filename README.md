@@ -49,8 +49,9 @@ flowchart LR
 - **The Mini App user is taken from a verified signature.** The server checks the Telegram `initData` signature on every request and never trusts a user id from the client. A signature is accepted for 24 hours.
 - **A game of another group looks like a missing one.** Every request first finds the caller among the members of the group that owns the game.
 - **Every recorder action has an id from the phone.** The server stores the result of each action and returns the same result when it is sent again, so a poor connection cannot add a second goal.
-- **One person records at a time.** The database allows one active recording per game. If somebody else takes it over, actions that arrive later from the old phone do not change the score and wait for the organizer.
+- **One person records at a time.** The database allows one active recording per game. If somebody else takes it over, actions that arrive later from the old phone do not change the score and wait for the organizer. A match closed by time on the old phone needs no review, because nobody pressed anything.
 - **An action is saved on the phone before it is sent.** The screen applies the same match rules to the saved actions, so a match continues without internet. An action leaves the phone only after the server answers.
+- **The app offers a new version itself.** The phone opens the saved version first and downloads the new one in the background. Then a banner with the "Оновити" button appears, and saved actions stay.
 - **A match keeps the format it started with.** The group has a usual format, and a game can have its own until its first match. A new group format changes only games without matches, so old results stay valid.
 - **Match time follows the server clock.** The app measures the difference with the phone clock, so a wrong phone clock does not change the match.
 - **Recording is handed over only when everything is sent.** Otherwise two people could record the same match.
