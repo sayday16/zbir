@@ -73,6 +73,14 @@ internal sealed class TelegramScenario(PostgresFixture postgres) : IAsyncDisposa
     public Task WriteToGroupAsync(long userId, string text) =>
         HandleAsync(new Update { Message = CreateMessage(ChatId, userId, ChatType.Supergroup, text) });
 
+    public Task SendAsync(long userId, Message content)
+    {
+        content.Chat = new Chat { Id = userId, Type = ChatType.Private };
+        content.From = CreateUser(userId);
+
+        return HandleAsync(new Update { Message = content });
+    }
+
     public Task PressAsync(long userId, string buttonText) => PressAsync(userId, FindButton(buttonText));
 
     public Task PressAsync(long userId, InlineKeyboardButton button) => HandleAsync(new Update

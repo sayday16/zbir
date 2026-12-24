@@ -62,11 +62,7 @@ public sealed class JoinService(ZbirDbContext dbContext, BotSender sender, TimeP
 
     public async Task<bool> TryAcceptNameAsync(long userId, string text, CancellationToken cancellationToken)
     {
-        var request = await dbContext.JoinRequests
-            .Where(request => request.TelegramUserId == userId)
-            .OrderBy(request => request.FullName != null && request.NameConfirmationId == null)
-            .ThenByDescending(request => request.RequestedAt)
-            .FirstOrDefaultAsync(cancellationToken);
+        var request = await FindLatestRequestAsync(userId, cancellationToken);
 
         if (request is null)
         {
@@ -90,6 +86,15 @@ public sealed class JoinService(ZbirDbContext dbContext, BotSender sender, TimeP
 
         return true;
     }
+
+    public async Task<string?> FindNextStepAsync(long userId, CancellationToken cancellationToken) =>
+        await FindLatestRequestAsync(userId, cancellationToken) switch
+        {
+            null => null,
+            { FullName: null } => AskName,
+            { IsSubmitted: false } => "Натисни кнопку під своїм ім'ям або напиши його ще раз.",
+            _ => Waiting
+        };
 
     public async Task ShowRequestsAsync(long userId, CancellationToken cancellationToken)
     {
@@ -266,6 +271,13 @@ public sealed class JoinService(ZbirDbContext dbContext, BotSender sender, TimeP
             "Готово, тебе додано до групи! Свій борг дивись командою /balance.",
             cancellationToken);
     }
+
+    private Task<JoinRequest?> FindLatestRequestAsync(long userId, CancellationToken cancellationToken) =>
+        dbContext.JoinRequests
+            .Where(request => request.TelegramUserId == userId)
+            .OrderBy(request => request.FullName != null && request.NameConfirmationId == null)
+            .ThenByDescending(request => request.RequestedAt)
+            .FirstOrDefaultAsync(cancellationToken);
 
     private Task AskNameConfirmationAsync(JoinRequest request, CancellationToken cancellationToken) =>
         sender.TrySendAsync(
