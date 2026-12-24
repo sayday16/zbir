@@ -547,6 +547,76 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                     b.ToTable("PollVotes", (string)null);
                 });
 
+            modelBuilder.Entity("Zbir.Domain.Recording.RecordedAction", b =>
+                {
+                    b.Property<Guid>("GameId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Outcome")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("GameId", "Id");
+
+                    b.HasIndex("GroupId", "GameId", "SessionId");
+
+                    b.ToTable("RecordedActions", (string)null);
+                });
+
+            modelBuilder.Entity("Zbir.Domain.Recording.RecordingSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("GameId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GameId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_RecordingSessions_GameId_Active")
+                        .HasFilter("\"EndedAt\" IS NULL");
+
+                    b.HasIndex("GroupId", "MemberId");
+
+                    b.ToTable("RecordingSessions", (string)null);
+                });
+
             modelBuilder.Entity("Zbir.Domain.Games.Attendance", b =>
                 {
                     b.HasOne("Zbir.Domain.Games.Game", null)
@@ -772,6 +842,33 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                         .HasForeignKey("GroupId", "GamePollId")
                         .HasPrincipalKey("GroupId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Zbir.Domain.Recording.RecordedAction", b =>
+                {
+                    b.HasOne("Zbir.Domain.Recording.RecordingSession", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId", "GameId", "SessionId")
+                        .HasPrincipalKey("GroupId", "GameId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Zbir.Domain.Recording.RecordingSession", b =>
+                {
+                    b.HasOne("Zbir.Domain.Games.Game", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId", "GameId")
+                        .HasPrincipalKey("GroupId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Zbir.Domain.Groups.Member", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId", "MemberId")
+                        .HasPrincipalKey("GroupId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

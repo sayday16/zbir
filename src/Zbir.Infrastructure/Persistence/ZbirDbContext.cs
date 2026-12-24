@@ -5,6 +5,7 @@ using Zbir.Domain.Joining;
 using Zbir.Domain.Ledger;
 using Zbir.Domain.Payments;
 using Zbir.Domain.Polls;
+using Zbir.Domain.Recording;
 
 namespace Zbir.Infrastructure.Persistence;
 
@@ -33,6 +34,10 @@ public sealed class ZbirDbContext(DbContextOptions<ZbirDbContext> options) : DbC
     public DbSet<GamePoll> GamePolls => Set<GamePoll>();
 
     public DbSet<PollVote> PollVotes => Set<PollVote>();
+
+    public DbSet<RecordingSession> RecordingSessions => Set<RecordingSession>();
+
+    public DbSet<RecordedAction> RecordedActions => Set<RecordedAction>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ZbirDbContext).Assembly);

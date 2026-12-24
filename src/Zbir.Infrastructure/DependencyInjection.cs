@@ -32,7 +32,8 @@ public static class DependencyInjection
             .AddScoped<GameAccess>()
             .AddScoped<GameSetupService>()
             .AddScoped<GameStateService>()
-            .AddScoped<MatchReportService>();
+            .AddScoped<MatchReportService>()
+            .AddScoped<RecordingService>();
 
     public static IServiceCollection AddMonobankImport(this IServiceCollection services) =>
         services

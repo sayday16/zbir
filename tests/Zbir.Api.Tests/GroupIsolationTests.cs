@@ -26,7 +26,9 @@ public class GroupIsolationTests(ApiFixture api)
                 (HttpMethod.Post, "/attendance", new { memberIds = lineups[0] }),
                 (HttpMethod.Delete, $"/attendance/{players[0].Id}", null),
                 (HttpMethod.Post, "/matches", new PlayedMatchInput(Guid.NewGuid(), id, id, report)),
-                (HttpMethod.Put, $"/matches/{Guid.NewGuid()}", report)
+                (HttpMethod.Put, $"/matches/{Guid.NewGuid()}", report),
+                (HttpMethod.Post, "/recording", new { takesOver = true }),
+                (HttpMethod.Post, $"/recording/{Guid.NewGuid()}/actions", new { actions = Array.Empty<object>() })
             ];
 
             foreach (var (method, path, body) in requests)

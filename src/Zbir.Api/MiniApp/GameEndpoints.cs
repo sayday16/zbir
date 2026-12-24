@@ -39,9 +39,36 @@ internal static class GameEndpoints
             MatchReportService reports,
             [AsParameters] GameContext context) =>
             context.ChangeAsync(caller => reports.CorrectAsync(caller, matchId, input, context.CancellationToken)));
+
+        game.MapPost("/recording", (
+            TakeRecordingRequest request,
+            RecordingService recording,
+            [AsParameters] GameContext context) =>
+            context.ChangeAsync(
+                caller => recording.TakeAsync(caller, request.TakesOver, context.CancellationToken)));
+
+        game.MapPost("/recording/{sessionId:guid}/actions", async (
+            Guid sessionId,
+            ActionsRequest request,
+            RecordingService recording,
+            [AsParameters] GameContext context) =>
+        {
+            IReadOnlyList<ActionResult> results = [];
+            var state = await context.ChangeAsync(async caller => results = await recording.SubmitAsync(
+                caller,
+                sessionId,
+                request.Actions,
+                context.CancellationToken));
+
+            return new ActionsResponse(results, state);
+        });
     }
 
     private sealed record TeamsRequest(IReadOnlyList<IReadOnlyList<Guid>> Lineups);
 
     private sealed record AttendanceRequest(IReadOnlyList<Guid> MemberIds);
+
+    private sealed record TakeRecordingRequest(bool TakesOver = false);
+
+    private sealed record ActionsRequest(IReadOnlyList<RecorderAction> Actions);
 }

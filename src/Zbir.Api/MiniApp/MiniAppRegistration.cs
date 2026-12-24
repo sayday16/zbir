@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication;
 using Zbir.Infrastructure;
 
@@ -14,6 +16,9 @@ internal static class MiniAppRegistration
             .AddExceptionHandler<GameExceptionHandler>()
             .ConfigureHttpJsonOptions(options =>
             {
+                options.SerializerOptions.Converters.Add(
+                    new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
+                options.SerializerOptions.AllowOutOfOrderMetadataProperties = true;
                 options.SerializerOptions.RespectNullableAnnotations = true;
                 options.SerializerOptions.RespectRequiredConstructorParameters = true;
             })

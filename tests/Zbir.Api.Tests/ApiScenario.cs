@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Zbir.Domain.Games;
 using Zbir.Domain.Groups;
 using Zbir.Infrastructure.Games;
@@ -11,6 +12,11 @@ namespace Zbir.Api.Tests;
 
 internal sealed class ApiScenario(ApiFixture api)
 {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
+    };
+
     public Group Group { get; } = Group.Create("Thursday Futsal", ApiFixture.Now);
 
     public Member Organizer { get; private set; } = null!;
@@ -39,12 +45,15 @@ internal sealed class ApiScenario(ApiFixture api)
         return players;
     }
 
-    public async Task<GameState> SendAsync(Member member, HttpMethod method, string path, object? body = null)
+    public Task<GameState> SendAsync(Member member, HttpMethod method, string path, object? body = null) =>
+        SendAsync<GameState>(member, method, path, body);
+
+    public async Task<T> SendAsync<T>(Member member, HttpMethod method, string path, object? body = null)
     {
         using var response = await SendRawAsync(member, method, path, body);
 
         return response.IsSuccessStatusCode
-            ? (await response.Content.ReadFromJsonAsync<GameState>())!
+            ? (await response.Content.ReadFromJsonAsync<T>(JsonOptions))!
             : throw new InvalidOperationException(
                 $"{response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
     }

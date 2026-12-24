@@ -30,10 +30,10 @@ public sealed class MatchReportService(ZbirDbContext dbContext)
         }
 
         var game = await dbContext.LoadGameAsync(caller.GameId, cancellationToken);
-        var firstTeam = FindTeam(game, input.FirstTeamId);
-        var secondTeam = FindTeam(game, input.SecondTeamId);
+        var firstTeam = game.FindTeam(input.FirstTeamId);
+        var secondTeam = game.FindTeam(input.SecondTeamId);
         var report = await CreateReportAsync(caller, input.Report, cancellationToken);
-        dbContext.Matches.Add(ApplyRules(() => Match.RecordPlayed(
+        dbContext.Matches.Add(GameRules.Apply(() => Match.RecordPlayed(
             game,
             matches.NextNumber(),
             firstTeam,
@@ -57,12 +57,7 @@ public sealed class MatchReportService(ZbirDbContext dbContext)
             .SingleOrDefault(match => match.Id == matchId)
             ?? throw new GameException(GameErrorKind.NotFound, GameErrors.MatchNotFound);
         var report = await CreateReportAsync(caller, input, cancellationToken);
-        ApplyRules(() =>
-        {
-            match.Correct(report);
-
-            return match;
-        });
+        GameRules.Apply(() => match.Correct(report));
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
@@ -84,22 +79,6 @@ public sealed class MatchReportService(ZbirDbContext dbContext)
             ToTime(input.DurationMs));
     }
 
-    private static Team FindTeam(Game game, Guid teamId) =>
-        game.Teams.SingleOrDefault(team => team.Id == teamId)
-        ?? throw new GameException(GameErrorKind.Invalid, GameErrors.TeamNotFound);
-
     private static TimeSpan? ToTime(long? milliseconds) =>
         milliseconds is { } value ? GameRules.ToElapsed(value) : null;
-
-    private static Match ApplyRules(Func<Match> change)
-    {
-        try
-        {
-            return change();
-        }
-        catch (Exception exception) when (GameRules.IsViolation(exception))
-        {
-            throw new GameException(GameErrorKind.Invalid, GameErrors.RuleViolation, exception.Message);
-        }
-    }
 }

@@ -1,6 +1,7 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Zbir.Domain.Games;
+using Zbir.Domain.Recording;
 using Zbir.Infrastructure.Persistence;
 
 namespace Zbir.Infrastructure.Games;
@@ -15,6 +16,8 @@ public sealed class GameStateService(ZbirDbContext dbContext, TimeProvider timeP
             cancellationToken);
         var game = await dbContext.LoadGameAsync(caller.GameId, cancellationToken);
         var matches = await dbContext.LoadMatchesAsync(caller.GameId, cancellationToken);
+        var group = await dbContext.Groups.SingleAsync(group => group.Id == game.GroupId, cancellationToken);
+        var me = await dbContext.Members.SingleAsync(member => member.Id == caller.MemberId, cancellationToken);
         var attendedIds = game.Attendances.Select(attendance => attendance.MemberId).ToHashSet();
 
         return new GameState(
@@ -28,7 +31,33 @@ public sealed class GameStateService(ZbirDbContext dbContext, TimeProvider timeP
             GetTeams(game),
             [.. matches.Select(GetMatch)],
             GetNextPair(game, matches),
+            await GetRecordingAsync(caller, cancellationToken),
+            RecorderEligibility.CanRecord(me, group, game, matches),
             await GetPreviousLineupsAsync(game, cancellationToken));
+    }
+
+    private async Task<RecordingState?> GetRecordingAsync(
+        GameCaller caller,
+        CancellationToken cancellationToken)
+    {
+        var session = await dbContext.RecordingSessions.SingleOrDefaultAsync(
+            session => session.GameId == caller.GameId && session.EndedAt == null,
+            cancellationToken);
+
+        if (session is null)
+        {
+            return null;
+        }
+
+        var lastActionAt = await dbContext.RecordedActions
+            .Where(action => action.GameId == caller.GameId && action.SessionId == session.Id)
+            .MaxAsync(action => (DateTimeOffset?)action.ReceivedAt, cancellationToken);
+
+        return new RecordingState(
+            session.MemberId,
+            session.StartedAt,
+            lastActionAt,
+            session.MemberId == caller.MemberId ? session.Id : null);
     }
 
     private async Task<IReadOnlyList<GameMemberState>> GetMembersAsync(

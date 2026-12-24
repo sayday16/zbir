@@ -15,4 +15,10 @@ public static class GameErrors
     public const string MatchIdTaken = "match_id_taken";
     public const string TimeOutOfRange = "time_out_of_range";
     public const string RuleViolation = "rule_violation";
+    public const string NotLatestMatch = "not_latest_match";
+    public const string CannotRecord = "cannot_record";
+    public const string AlreadyRecording = "already_recording";
+    public const string RecordingNotFound = "recording_not_found";
+    public const string TooManyActions = "too_many_actions";
+    public const string ActionIdReused = "action_id_reused";
 }

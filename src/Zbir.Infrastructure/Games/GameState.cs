@@ -11,11 +11,19 @@ public sealed record GameState(
     IReadOnlyList<TeamState> Teams,
     IReadOnlyList<MatchState> Matches,
     TeamPair? NextPair,
+    RecordingState? Recording,
+    bool CanRecord,
     IReadOnlyList<IReadOnlyList<Guid>> PreviousLineups);
 
 public sealed record GameMemberState(Guid Id, string Name, bool? WillCome, bool HasAttended);
 
 public sealed record TeamState(Guid Id, int Number, IReadOnlyList<Guid> MemberIds);
+
+public sealed record RecordingState(
+    Guid MemberId,
+    DateTimeOffset StartedAt,
+    DateTimeOffset? LastActionAt,
+    Guid? MySessionId);
 
 public sealed record TeamPair(Guid FirstTeamId, Guid SecondTeamId);
 
