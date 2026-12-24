@@ -26,6 +26,7 @@ if (!app.Services.GetRequiredService<InitDataValidator>().IsConfigured)
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseMiniAppFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 
