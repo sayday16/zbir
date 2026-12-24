@@ -17,6 +17,8 @@ public sealed class MonobankClient(
     public const int MaxAttempts = 3;
     public const int MaxPageSize = 500;
 
+    private const string PaymentAddress = "https://send.monobank.ua/";
+
     public static readonly TimeSpan MaxStatementPeriod = TimeSpan.FromDays(31);
     public static readonly TimeSpan MaxRetryDelay = TimeSpan.FromMinutes(10);
 
@@ -30,7 +32,12 @@ public sealed class MonobankClient(
         var clientInfo = await GetAsync<ClientInfoResponse>("personal/client-info", cancellationToken);
 
         return [.. (clientInfo.Jars ?? []).Select(jar =>
-            new MonobankJar(jar.Id, jar.Title ?? string.Empty, jar.CurrencyCode, jar.Balance))];
+            new MonobankJar(
+                jar.Id,
+                jar.Title ?? string.Empty,
+                jar.CurrencyCode,
+                jar.Balance,
+                string.IsNullOrWhiteSpace(jar.SendId) ? null : PaymentAddress + jar.SendId))];
     }
 
     public IAsyncEnumerable<MonobankTransaction> GetJarStatementAsync(
