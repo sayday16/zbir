@@ -16,7 +16,7 @@ public sealed record GameState(
     int LateActionCount,
     IReadOnlyList<IReadOnlyList<Guid>> PreviousLineups);
 
-public sealed record GameMemberState(Guid Id, string Name, bool? WillCome, bool HasAttended);
+public sealed record GameMemberState(Guid Id, string Name, bool? WillCome, bool HasAttended, bool CanRecord);
 
 public sealed record TeamState(Guid Id, int Number, IReadOnlyList<Guid> MemberIds);
 
