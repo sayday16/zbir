@@ -1,8 +1,8 @@
 # Zbir
 
-Zbir helps a futsal group collect money for games and keep match statistics. Players use it through a Telegram bot. The server for a Telegram Mini App that records matches is ready, its screen is next.
+Zbir helps a futsal group collect money for games and keep match statistics. Players use it through a Telegram bot and a Telegram Mini App that records matches live.
 
-The project is in progress. It has the skeleton (the solution, the database, containers and CI), a read-only monobank client, the domain model with its tables, payments (game charges, statement import and payer matching), a Telegram bot that registers players, posts the weekly poll and shows debts, and the Mini App API for teams, attendance and live match recording. Payments are managed with worker commands for now. There are no screens yet.
+The project is in progress. It has the skeleton (the solution, the database, containers and CI), a read-only monobank client, the domain model with its tables, payments (game charges, statement import and payer matching), a Telegram bot that registers players, posts the weekly poll and shows debts, and the Mini App for teams, attendance and live match recording. Payments are managed with worker commands for now.
 
 ## Architecture
 
@@ -10,6 +10,7 @@ Zbir is a modular monolith with two entry points and one PostgreSQL database.
 
 ```mermaid
 flowchart LR
+    Web[Mini App, Angular] --> Api
     Api[Zbir.Api] --> Infrastructure[Zbir.Infrastructure]
     Worker[Zbir.Worker] --> Infrastructure
     Infrastructure --> Domain[Zbir.Domain]
@@ -22,8 +23,9 @@ flowchart LR
 | --- | --- |
 | `Zbir.Domain` | Business rules, no external dependencies |
 | `Zbir.Infrastructure` | EF Core, migrations and external services |
-| `Zbir.Api` | The Mini App API, the health check and the `migrate` command |
+| `Zbir.Api` | The Mini App files and API, the health check and the `migrate` command |
 | `Zbir.Worker` | The Telegram bot, background jobs and the `monobank`, `payments` and `telegram` commands |
+| `web` | The Mini App screens in Angular |
 
 ## Decisions
 
@@ -48,11 +50,16 @@ flowchart LR
 - **A game of another group looks like a missing one.** Every request first finds the caller among the members of the group that owns the game.
 - **Every recorder action has an id from the phone.** The server stores the result of each action and returns the same result when it is sent again, so a poor connection cannot add a second goal.
 - **One person records at a time.** The database allows one active recording per game. If somebody else takes it over, actions that arrive later from the old phone do not change the score and wait for the organizer.
+- **An action is saved on the phone before it is sent.** The screen applies the same match rules to the saved actions, so a match continues without internet. An action leaves the phone only after the server answers.
+- **Match time follows the server clock.** The app measures the difference with the phone clock, so a wrong phone clock does not change the match.
+- **Recording is handed over only when everything is sent.** Otherwise two people could record the same match.
+- **The app talks to Telegram without its script.** A small bridge replaces `telegram-web-app.js`, so the app does not load anything from another site and opens from the cache.
 
 ## Match rules
 
 - A match ends when one team scores two goals or after seven minutes.
 - If the opening match is tied after seven minutes, it continues until the next goal.
+- After seven minutes the recorder has 15 seconds to add a goal scored before the whistle, then the match closes.
 - The winner stays and the team that has waited longest enters. After a draw, the team that has been on the field longer leaves.
 - Play time counts for the whole lineup, including a substitute. A match recorded without a duration has unknown play time.
 
@@ -179,7 +186,42 @@ Requirements: everything from [Manage payments](#manage-payments) and a bot crea
 
 The worker posts a missed poll after it starts again, if the game has not begun. With a monobank token it also imports payments every five minutes. Run only one worker with the same bot token.
 
-For Docker Compose, set `TELEGRAM_TOKEN` and `MONOBANK_TOKEN` in `.env`.
+For Docker Compose, set `TELEGRAM_TOKEN`, `MONOBANK_TOKEN` and `MINI_APP_URL` in `.env`.
+
+## Run the Mini App
+
+Requirements: everything from [Run the Telegram bot](#run-the-telegram-bot), Node.js 24 and an [ngrok](https://ngrok.com/) account. Telegram opens only HTTPS addresses, and ngrok gives one to the local API.
+
+1. Build the screens. They are placed in `src/Zbir.Api/wwwroot`:
+
+   ```bash
+   npm ci --prefix web
+   npm run build --prefix web
+   ```
+
+2. Save the connection string and the bot token as described above, then start the API:
+
+   ```bash
+   dotnet run --project src/Zbir.Api
+   ```
+
+3. In another terminal, open the tunnel:
+
+   ```bash
+   ngrok http 5254
+   ```
+
+4. Save the address of the tunnel in PowerShell and restart the worker:
+
+   ```powershell
+   dotnet user-secrets set "MiniApp:Url" (Invoke-RestMethod http://127.0.0.1:4040/api/tunnels).tunnels[0].public_url --project src/Zbir.Worker
+   ```
+
+5. Open a private chat with the bot and press the "Гра" button. On the first visit ngrok shows its own page, press "Visit Site".
+
+The free ngrok plan allows 20,000 requests a month. An open app asks for updates every 15 seconds, about 500 requests in two hours.
+
+Saved actions belong to the address, so keep the same one during a game. An open app keeps working without internet. Telegram itself needs internet to open the app from the chat.
 
 ## Mini App API
 
@@ -189,6 +231,7 @@ The API reads the same `Telegram:Token` as the worker. Without it nobody can sig
 | --- | --- | --- |
 | `GET /api/groups` | Member | Own groups |
 | `GET /api/groups/{groupId}/games` | Member | The last 20 games |
+| `GET /api/groups/{groupId}/chat` | Organizer | People in the chat without this bot, and joined members |
 | `GET /api/games/{gameId}` | Member | Teams, matches, the next pair and the current recorder |
 | `PUT /api/games/{gameId}/teams` | Organizer | Sets 3 or 4 lineups |
 | `POST /api/games/{gameId}/attendance` | Organizer | Confirms who came and charges them, after the game starts |
@@ -204,10 +247,11 @@ Recorder actions are `startMatch`, `scoreGoal`, `undoGoal`, `finishByTime`, `can
 
 ## Test
 
-Requirements: .NET 10 SDK and a running Docker engine.
+Requirements: .NET 10 SDK, Node.js 24 and a running Docker engine.
 
 ```bash
 dotnet test Zbir.slnx
+npm test --prefix web
 ```
 
 ## Add a migration
