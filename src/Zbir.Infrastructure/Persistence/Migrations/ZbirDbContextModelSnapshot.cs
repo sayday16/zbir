@@ -137,6 +137,12 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                     b.Property<int>("Number")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("PausedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<TimeSpan>("PausedTime")
+                        .HasColumnType("interval");
+
                     b.Property<Guid>("SecondTeamId")
                         .HasColumnType("uuid");
 
@@ -193,6 +199,9 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                     b.Property<int>("Side")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("StartsOnBench")
+                        .HasColumnType("boolean");
+
                     b.HasKey("MatchId", "MemberId");
 
                     b.HasIndex("GroupId", "MatchId");
@@ -202,6 +211,43 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                     b.ToTable("MatchPlayers", null, t =>
                         {
                             t.HasCheckConstraint("CK_MatchPlayers_Side", "\"Side\" IN (1, 2)");
+                        });
+                });
+
+            modelBuilder.Entity("Zbir.Domain.Games.Substitution", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<TimeSpan>("Elapsed")
+                        .HasColumnType("interval");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("InMemberId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OutMemberId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupId", "MatchId");
+
+                    b.HasIndex("MatchId", "Elapsed")
+                        .IsUnique();
+
+                    b.HasIndex("MatchId", "InMemberId");
+
+                    b.HasIndex("MatchId", "OutMemberId");
+
+                    b.ToTable("Substitutions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Substitutions_DifferentPlayers", "\"OutMemberId\" <> \"InMemberId\"");
                         });
                 });
 
@@ -762,6 +808,28 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Zbir.Domain.Games.Substitution", b =>
+                {
+                    b.HasOne("Zbir.Domain.Games.Match", null)
+                        .WithMany("Substitutions")
+                        .HasForeignKey("GroupId", "MatchId")
+                        .HasPrincipalKey("GroupId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Zbir.Domain.Games.MatchPlayer", null)
+                        .WithMany()
+                        .HasForeignKey("MatchId", "InMemberId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Zbir.Domain.Games.MatchPlayer", null)
+                        .WithMany()
+                        .HasForeignKey("MatchId", "OutMemberId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Zbir.Domain.Games.Team", b =>
                 {
                     b.HasOne("Zbir.Domain.Games.Game", null)
@@ -948,6 +1016,8 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                     b.Navigation("Goals");
 
                     b.Navigation("Players");
+
+                    b.Navigation("Substitutions");
                 });
 #pragma warning restore 612, 618
         }

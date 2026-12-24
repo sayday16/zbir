@@ -150,7 +150,18 @@ public sealed class GameStateService(ZbirDbContext dbContext, TimeProvider timeP
         match.IsFinished,
         match.WinnerTeamId,
         MatchFormatState.From(match.Format),
-        match.MustHaveWinner);
+        match.MustHaveWinner,
+        [.. match.Players.Where(player => player.StartsOnBench).Select(player => player.MemberId)],
+        [
+            .. match.Substitutions
+                .OrderBy(substitution => substitution.Elapsed)
+                .Select(substitution => new SubstitutionState(
+                    substitution.OutMemberId,
+                    substitution.InMemberId,
+                    (long)substitution.Elapsed.TotalMilliseconds))
+        ],
+        match.PausedAt,
+        (long)match.PausedTime.TotalMilliseconds);
 
     private static IReadOnlyList<Guid> GetLineup(Match match, MatchSide side) =>
         [.. match.Players.Where(player => player.Side == side).Select(player => player.MemberId)];

@@ -168,6 +168,111 @@ public sealed class RecordingTests(ApiFixture api) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Submit_Substitution_IsStoredAndUndone()
+    {
+        await UseOnePlayerOnFieldAsync();
+        var recorder = _evening.Player(3);
+        var sessionId = await TakeAsync(recorder);
+        var start = StartMatch() with { BenchMemberIds = [_evening.Player(1, 2).Id, _evening.Player(2, 2).Id] };
+        var substitution = Substitute(1);
+
+        var response = await SubmitAsync(
+            recorder,
+            sessionId,
+            start,
+            Goal(1, 1) with { MemberId = _evening.Player(1, 2).Id },
+            substitution,
+            Goal(1, 3),
+            new CancelMatchAction(Guid.NewGuid(), _matchId));
+        var repeated = await SubmitAsync(recorder, sessionId, start, substitution);
+
+        Assert.Equal(
+            [null, GameErrors.RuleViolation, null, GameErrors.RuleViolation, GameErrors.RuleViolation],
+            response.Results.Select(result => result.Reason));
+        Assert.All(repeated.Results, result => Assert.Equal(ActionOutcome.Applied, result.Outcome));
+        var match = Assert.Single(repeated.State.Matches);
+        Assert.Equal(start.BenchMemberIds!.ToHashSet(), match.BenchMemberIds.ToHashSet());
+        Assert.Equal(
+            [new SubstitutionState(_evening.Player(1, 1).Id, _evening.Player(1, 2).Id, 120_000)],
+            match.Substitutions);
+
+        var undone = await SubmitAsync(
+            recorder,
+            sessionId,
+            new UndoSubstitutionAction(Guid.NewGuid(), _matchId),
+            Goal(1, 3));
+
+        Assert.Empty(undone.State.Matches[0].Substitutions);
+        Assert.Equal((1, 0), ScoreOf(undone));
+    }
+
+    [Fact]
+    public async Task Submit_Pause_BlocksGoalsUntilResumed()
+    {
+        var recorder = _evening.Player(3);
+        var sessionId = await TakeAsync(recorder);
+        var startedAt = StartMatch().StartedAt.AddMinutes(-1);
+        var start = StartMatch() with { StartedAt = startedAt };
+
+        var paused = await SubmitAsync(
+            recorder,
+            sessionId,
+            start,
+            new PauseMatchAction(Guid.NewGuid(), _matchId, startedAt.AddSeconds(10)),
+            Goal(1, 1));
+
+        Assert.Equal([null, null, GameErrors.RuleViolation], paused.Results.Select(result => result.Reason));
+        Assert.Equal(startedAt.AddSeconds(10), paused.State.Matches[0].PausedAt);
+
+        var resumed = await SubmitAsync(
+            recorder,
+            sessionId,
+            new ResumeMatchAction(Guid.NewGuid(), _matchId, startedAt.AddSeconds(25)),
+            Goal(1, 1));
+
+        Assert.All(resumed.Results, result => Assert.Equal(ActionOutcome.Applied, result.Outcome));
+        Assert.Null(resumed.State.Matches[0].PausedAt);
+        Assert.Equal(15_000, resumed.State.Matches[0].PausedMs);
+    }
+
+    [Fact]
+    public async Task Correct_MatchWithSubstitution_KeepsSameTime()
+    {
+        await UseOnePlayerOnFieldAsync();
+        var recorder = _evening.Player(3);
+        var sessionId = await TakeAsync(recorder);
+        Guid[] bench = [_evening.Player(1, 2).Id, _evening.Player(2, 2).Id];
+        await SubmitAsync(
+            recorder,
+            sessionId,
+            StartMatch() with { BenchMemberIds = bench },
+            Goal(1, 1),
+            Substitute(1),
+            new FinishByTimeAction(Guid.NewGuid(), _matchId, 420_000));
+
+        var state = await _evening.Scenario.SendAsync(
+            _evening.Scenario.Organizer,
+            HttpMethod.Put,
+            $"{_evening.Path}/matches/{_matchId}",
+            new MatchReportInput(
+                _evening.Lineup(1),
+                _evening.Lineup(2),
+                [],
+                300_000,
+                [_evening.Player(1, 1).Id, _evening.Player(2, 2).Id],
+                [new SubstitutionInput(_evening.Player(1, 2).Id, _evening.Player(1, 1).Id, 120_000)]) with
+            {
+                Goals = [new GoalInput(_evening.Player(1, 1).Id, 180_000)]
+            });
+
+        var match = Assert.Single(state.Matches);
+        Assert.Equal(300_000, match.DurationMs);
+        Assert.Equal(
+            [new SubstitutionState(_evening.Player(1, 2).Id, _evening.Player(1, 1).Id, 120_000)],
+            match.Substitutions);
+    }
+
+    [Fact]
     public async Task Submit_MoveThatEmptiesTeam_IsRejected()
     {
         var recorder = _evening.Player(3);
@@ -342,6 +447,19 @@ public sealed class RecordingTests(ApiFixture api) : IAsyncLifetime
         Assert.False(await _evening.Scenario.QueryAsync(
             dbContext => dbContext.RecordedActions.AnyAsync(action => action.GameId == _evening.GameId)));
     }
+
+    private Task UseOnePlayerOnFieldAsync() => _evening.Scenario.SendAsync(
+        _evening.Scenario.Organizer,
+        HttpMethod.Put,
+        $"{_evening.Path}/format",
+        new MatchFormatState(7, 2, 1));
+
+    private SubstituteAction Substitute(int team) => new(
+        Guid.NewGuid(),
+        _matchId,
+        _evening.Player(team, 1).Id,
+        _evening.Player(team, 2).Id,
+        120_000);
 
     private string LatePath => $"{_evening.Path}/late-actions";
 

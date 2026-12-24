@@ -43,6 +43,12 @@ internal sealed class MatchConfiguration : IEntityTypeConfiguration<Match>
             .HasPrincipalKey(match => new { match.GroupId, match.Id })
             .OnDelete(DeleteBehavior.Cascade);
 
+        builder.HasMany(match => match.Substitutions)
+            .WithOne()
+            .HasForeignKey(substitution => new { substitution.GroupId, substitution.MatchId })
+            .HasPrincipalKey(match => new { match.GroupId, match.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+
         builder.HasMany(match => match.Goals)
             .WithOne()
             .HasForeignKey(goal => new { goal.GroupId, goal.MatchId })

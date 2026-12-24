@@ -18,5 +18,9 @@ public sealed class MatchPlayer
 
     public MatchSide Side { get; private set; }
 
+    public bool StartsOnBench { get; private set; }
+
+    internal void SetStartsOnBench(bool startsOnBench) => StartsOnBench = startsOnBench;
+
     internal void MoveTo(MatchSide side) => Side = side;
 }

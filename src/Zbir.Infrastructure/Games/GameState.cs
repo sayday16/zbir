@@ -45,6 +45,12 @@ public sealed record MatchState(
     bool IsFinished,
     Guid? WinnerTeamId,
     MatchFormatState Format,
-    bool MustHaveWinner);
+    bool MustHaveWinner,
+    IReadOnlyList<Guid> BenchMemberIds,
+    IReadOnlyList<SubstitutionState> Substitutions,
+    DateTimeOffset? PausedAt,
+    long PausedMs);
 
 public sealed record GoalState(Guid MemberId, long? ElapsedMs);
+
+public sealed record SubstitutionState(Guid OutMemberId, Guid InMemberId, long ElapsedMs);

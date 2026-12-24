@@ -76,7 +76,17 @@ public sealed class MatchReportService(ZbirDbContext dbContext)
             [.. input.FirstLineup.Select(id => members[id])],
             [.. input.SecondLineup.Select(id => members[id])],
             [.. input.Goals.Select(goal => new ReportedGoal(goal.MemberId, ToTime(goal.ElapsedMs)))],
-            ToTime(input.DurationMs));
+            ToTime(input.DurationMs))
+        {
+            Bench = input.BenchMemberIds ?? [],
+            Substitutions =
+            [
+                .. (input.Substitutions ?? []).Select(substitution => new ReportedSubstitution(
+                    substitution.OutMemberId,
+                    substitution.InMemberId,
+                    GameRules.ToElapsed(substitution.ElapsedMs)))
+            ]
+        };
     }
 
     private static TimeSpan? ToTime(long? milliseconds) =>
