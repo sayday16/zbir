@@ -62,7 +62,7 @@ flowchart LR
 - If the opening match of 3 or 4 teams is tied when the time is over, it continues until the next goal. With 2 teams nobody sits out, so a draw is allowed and the same teams play again.
 - After the time is over the recorder has 15 seconds to add a goal scored before the whistle, then the match closes.
 - The winner stays and the team that has waited longest enters. After a draw, the team that has been on the field longer leaves.
-- Before the start the recorder sees who begins on the field and who is on the bench. During a match a substitution says who went off and who came on.
+- Before the start the recorder sees who begins on the field and who is on the bench. During a match a substitution says who went off and who came on. A player of a team that is not playing can also come on, for this match only: goals count for the team they came on for, and the teams of the evening do not change.
 - Play time counts only on the field, to the second. A player who stays on the bench for the whole match does not get this match. Matches started before substitutions existed keep the time of the whole lineup. A match recorded without a duration has unknown play time.
 - A pause stops the match clock, so it is not play time. Goals are blocked until the match continues, substitutions are allowed.
 - Goals and substitutions of the current match are undone one by one, from the last one.
