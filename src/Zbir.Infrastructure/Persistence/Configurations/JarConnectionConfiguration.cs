@@ -12,6 +12,7 @@ internal sealed class JarConnectionConfiguration : IEntityTypeConfiguration<JarC
         builder.ToTable("JarConnections");
         builder.HasKey(connection => connection.GroupId);
         builder.HasIndex(connection => connection.JarId).IsUnique();
+        builder.Property(connection => connection.PaymentUrl).HasMaxLength(JarConnection.PaymentUrlMaxLength);
 
         builder.HasOne<Member>()
             .WithMany()

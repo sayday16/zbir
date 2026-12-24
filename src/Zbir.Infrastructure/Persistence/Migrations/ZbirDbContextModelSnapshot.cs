@@ -540,6 +540,10 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("PaymentUrl")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.HasKey("GroupId");
 
                     b.HasIndex("JarId")
@@ -728,6 +732,74 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                     b.ToTable("RecordingSessions", (string)null);
                 });
 
+            modelBuilder.Entity("Zbir.Domain.Reminders.Reminder", b =>
+                {
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<long>("DebtKopecks")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("GroupId", "MemberId", "Date");
+
+                    b.HasIndex("GroupId", "Date");
+
+                    b.ToTable("Reminders", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Reminders_Debt", "\"DebtKopecks\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Zbir.Domain.Reminders.ReminderRound", b =>
+                {
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("OrganizerAskedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("GroupId", "Date");
+
+                    b.ToTable("ReminderRounds", (string)null);
+                });
+
+            modelBuilder.Entity("Zbir.Domain.Reminders.ReminderSchedule", b =>
+                {
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ActiveFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Day")
+                        .HasColumnType("integer");
+
+                    b.Property<TimeOnly>("Time")
+                        .HasColumnType("time without time zone");
+
+                    b.HasKey("GroupId");
+
+                    b.ToTable("ReminderSchedules", (string)null);
+                });
+
             modelBuilder.Entity("Zbir.Domain.Games.Attendance", b =>
                 {
                     b.HasOne("Zbir.Domain.Games.Game", null)
@@ -823,13 +895,13 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                     b.HasOne("Zbir.Domain.Games.MatchPlayer", null)
                         .WithMany()
                         .HasForeignKey("MatchId", "InMemberId")
-                        .OnDelete(DeleteBehavior.NoAction)
+                        .OnDelete(DeleteBehavior.ClientCascade)
                         .IsRequired();
 
                     b.HasOne("Zbir.Domain.Games.MatchPlayer", null)
                         .WithMany()
                         .HasForeignKey("MatchId", "OutMemberId")
-                        .OnDelete(DeleteBehavior.NoAction)
+                        .OnDelete(DeleteBehavior.ClientCascade)
                         .IsRequired();
                 });
 
@@ -1001,6 +1073,40 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("GroupId", "MemberId")
                         .HasPrincipalKey("GroupId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Zbir.Domain.Reminders.Reminder", b =>
+                {
+                    b.HasOne("Zbir.Domain.Reminders.ReminderRound", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId", "Date")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Zbir.Domain.Groups.Member", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId", "MemberId")
+                        .HasPrincipalKey("GroupId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Zbir.Domain.Reminders.ReminderRound", b =>
+                {
+                    b.HasOne("Zbir.Domain.Groups.Group", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Zbir.Domain.Reminders.ReminderSchedule", b =>
+                {
+                    b.HasOne("Zbir.Domain.Groups.Group", null)
+                        .WithOne()
+                        .HasForeignKey("Zbir.Domain.Reminders.ReminderSchedule", "GroupId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -6,6 +6,7 @@ using Zbir.Domain.Ledger;
 using Zbir.Domain.Payments;
 using Zbir.Domain.Polls;
 using Zbir.Domain.Recording;
+using Zbir.Domain.Reminders;
 
 namespace Zbir.Infrastructure.Persistence;
 
@@ -38,6 +39,12 @@ public sealed class ZbirDbContext(DbContextOptions<ZbirDbContext> options) : DbC
     public DbSet<RecordingSession> RecordingSessions => Set<RecordingSession>();
 
     public DbSet<RecordedAction> RecordedActions => Set<RecordedAction>();
+
+    public DbSet<ReminderSchedule> ReminderSchedules => Set<ReminderSchedule>();
+
+    public DbSet<ReminderRound> ReminderRounds => Set<ReminderRound>();
+
+    public DbSet<Reminder> Reminders => Set<Reminder>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ZbirDbContext).Assembly);
