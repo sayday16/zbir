@@ -3,7 +3,7 @@ import { PhoneStorage } from '../core/storage';
 import { LONG_FORMAT, START, createGame, createMatch } from '../../testing/evening';
 import { FakeServer } from '../../testing/fake-server';
 import { GameStore } from './game-store';
-import { GRACE_MS, Recorder } from './recorder';
+import { GRACE_MS, REOPEN_MS, Recorder } from './recorder';
 import { regularTimeMs } from './match-rules';
 
 const REGULAR_TIME_MS = regularTimeMs(createMatch());
@@ -86,18 +86,63 @@ describe('Recorder', () => {
 
   it('gives time to correct a goal undone after regular time', async () => {
     await open(2);
-    goTo(1000);
-    recorder.score('a1');
     goTo(REGULAR_TIME_MS + 10_000);
     recorder.score('a1');
-    expect(match().isFinished).toBe(true);
-
-    goTo(REGULAR_TIME_MS + 30_000);
+    goTo(REGULAR_TIME_MS + 14_000);
     recorder.undo();
-    goTo(REGULAR_TIME_MS + 32_000);
+    goTo(REGULAR_TIME_MS + GRACE_MS + 5000);
     expect(match().isFinished).toBe(false);
+
     recorder.score('a2');
+    recorder.finish();
+    goTo(REGULAR_TIME_MS + 14_000 + GRACE_MS);
+    expect(match()).toMatchObject({ isFinished: true, firstScore: 1, goals: [{ memberId: 'a2' }] });
+  });
+
+  it('reopens a match decided by a mistaken goal only for a minute', async () => {
+    await open(2);
+    goTo(1000);
+    recorder.score('a1');
+    goTo(10_000);
+    recorder.score('a1');
+    goTo(10_000 + REOPEN_MS - 1000);
+    recorder.reopen();
+    expect(match()).toMatchObject({ isFinished: false, firstScore: 1 });
+
+    goTo(80_000);
+    recorder.score('a2');
+    goTo(80_000 + REOPEN_MS);
+    recorder.reopen();
     expect(match()).toMatchObject({ isFinished: true, firstScore: 2 });
+    await store.sync();
+    expect(store.unapplied()).toEqual([]);
+  });
+
+  it('does not return to an old match after a cancelled start', async () => {
+    await open(2);
+    goTo(1000);
+    recorder.score('a1');
+    goTo(2000);
+    recorder.score('a1');
+    goTo(3000);
+    recorder.start('a', 'c');
+    goTo(3000 + REOPEN_MS);
+    recorder.cancelStart();
+    goTo(5000 + REOPEN_MS);
+    recorder.reopen();
+
+    expect(match()).toMatchObject({ number: 2, isFinished: true, firstScore: 2 });
+  });
+
+  it('does not reopen a match finished by time', async () => {
+    await open(2);
+    goTo(1000);
+    recorder.score('a1');
+    goTo(REGULAR_TIME_MS + GRACE_MS);
+    goTo(REGULAR_TIME_MS + GRACE_MS + 1000);
+    recorder.reopen();
+
+    expect(match()).toMatchObject({ isFinished: true, firstScore: 1 });
   });
 
   it('starts the next match offline and cancels a mistaken start', async () => {

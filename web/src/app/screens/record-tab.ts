@@ -6,7 +6,7 @@ import { Match, Team } from '../core/models';
 import { Telegram } from '../core/telegram';
 import { GameContext } from '../game/game-context';
 import { formatText } from '../game/match-format';
-import { canMove, latestMatch, regularTimeMs, undoGoal } from '../game/match-rules';
+import { canMove, latestMatch, regularTimeMs } from '../game/match-rules';
 import { ScreenLock } from './screen-lock';
 
 type Panel = 'move' | 'handOver';
@@ -113,6 +113,12 @@ type Panel = 'move' | 'handOver';
             <strong>{{ finished.firstScore }} : {{ finished.secondScore }}</strong>
             команда {{ context.teamNumber(finished.secondTeamId) }}
           </p>
+          @if (recorder().isMine() && reopenSeconds(finished); as seconds) {
+            <button type="button" class="wide" (click)="recorder().reopen()">
+              Гол помилковий, повернути матч ({{ seconds }})
+            </button>
+          }
+          <p class="hint">Завершений матч може виправити організатор на вкладці «Матчі».</p>
         }
         <section class="card">
           <h2>Наступний матч</h2>
@@ -148,7 +154,7 @@ type Panel = 'move' | 'handOver';
       }
       @if (recorder().isMine()) {
         @if (recorder().undoableGoal(); as goal) {
-          <button type="button" class="wide" (click)="undo()">
+          <button type="button" class="wide" (click)="recorder().undo()">
             Скасувати гол: {{ context.nameOf(goal.memberId) }}
           </button>
         } @else if (match()) {
@@ -271,6 +277,12 @@ export class RecordTab {
     return Math.ceil(this.recorder().graceLeft(match) / 1000);
   }
 
+  protected reopenSeconds(match: Match): number {
+    this.context.serverNow();
+
+    return Math.ceil(this.recorder().reopenLeft(match) / 1000);
+  }
+
   protected sides(match: Match): { teamId: string; memberIds: string[] }[] {
     return [
       { teamId: match.firstTeamId, memberIds: match.firstLineup },
@@ -303,28 +315,6 @@ export class RecordTab {
     const [first, second] = this.pair();
     this.telegram.tap();
     this.recorder().start(first!, second!);
-  }
-
-  protected async undo(): Promise<void> {
-    const latest = this.latest();
-    const goal = this.recorder().undoableGoal();
-
-    if (latest?.isFinished && goal) {
-      const score = `${latest.firstScore}:${latest.secondScore}`;
-      const isConfirmed = await this.confirmation.ask(
-        undoGoal(latest).isFinished
-          ? `Матч ${latest.number} уже завершено ${score}. Скасувати гол (${this.context.nameOf(goal.memberId)})? Рахунок зміниться.`
-          : `Матч ${latest.number} уже завершено ${score}. Скасувати гол (${this.context.nameOf(goal.memberId)}) і продовжити матч?`,
-        'Скасувати гол',
-        true
-      );
-
-      if (!isConfirmed || !this.isUnchanged(latest)) {
-        return;
-      }
-    }
-
-    this.recorder().undo();
   }
 
   protected async cancelStart(): Promise<void> {

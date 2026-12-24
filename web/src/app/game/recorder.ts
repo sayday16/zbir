@@ -4,6 +4,7 @@ import { GameStore } from './game-store';
 import { currentMatch, lastLiveGoal, latestMatch, needsGoldenGoal, regularTimeMs } from './match-rules';
 
 export const GRACE_MS = 15_000;
+export const REOPEN_MS = 60_000;
 
 const LATE_GOAL_BEFORE_END_MS = 1000;
 const REPEATED_TAP_MS = 600;
@@ -25,10 +26,10 @@ export class Recorder {
   readonly match = computed(() => currentMatch(this.store.state()?.matches ?? []));
 
   readonly undoableGoal = computed(() => {
-    const latest = latestMatch(this.store.state()?.matches ?? []);
-    const goal = latest && lastLiveGoal(latest);
+    const match = this.match();
+    const goal = match && lastLiveGoal(match);
 
-    return goal ? { matchId: latest.id, memberId: goal.memberId } : null;
+    return goal ? { matchId: match.id, memberId: goal.memberId } : null;
   });
 
   constructor(
@@ -86,14 +87,30 @@ export class Recorder {
     });
   }
 
+  reopenLeft(match: Match): number {
+    const isDecidedByGoal = match.durationMs !== null && lastLiveGoal(match)?.elapsedMs === match.durationMs;
+
+    return isDecidedByGoal ? Math.max(0, match.durationMs! + REOPEN_MS - this.elapsed(match)) : 0;
+  }
+
   undo(): void {
     const goal = this.undoableGoal();
 
-    if (!goal || this.isRepeatedTap()) {
-      return;
+    if (goal && !this.isRepeatedTap()) {
+      this.undoGoal(goal.matchId);
     }
+  }
 
-    this.record({ type: 'undoGoal', matchId: goal.matchId });
+  reopen(): void {
+    const latest = latestMatch(this.store.state()?.matches ?? []);
+
+    if (latest?.isFinished && this.reopenLeft(latest) > 0 && !this.isRepeatedTap()) {
+      this.undoGoal(latest.id);
+    }
+  }
+
+  private undoGoal(matchId: string): void {
+    this.record({ type: 'undoGoal', matchId });
     const match = this.match();
 
     if (match) {
