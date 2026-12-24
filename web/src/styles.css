@@ -227,6 +227,7 @@ app-screen-lock {
 .banner.update {
   grid-template-columns: 1fr auto;
   align-items: center;
+  width: calc(100% - 24px);
   max-width: 536px;
   margin: 12px auto 0;
 }
