@@ -5,6 +5,8 @@ namespace Zbir.Domain.Joining;
 
 public sealed class JoinRequest
 {
+    private const int MinWordLetters = 2;
+
     private JoinRequest(Guid id, Guid groupId, long telegramUserId, DateTimeOffset requestedAt)
     {
         Id = id;
@@ -30,7 +32,9 @@ public sealed class JoinRequest
     {
         var name = fullName.Trim();
 
-        if (name.Length > Member.DisplayNameMaxLength || !PersonName.Parse(name).IsFullName)
+        if (name.Length > Member.DisplayNameMaxLength
+            || !PersonName.Parse(name).IsFullName
+            || HasShortenedWord(name))
         {
             return false;
         }
@@ -75,4 +79,8 @@ public sealed class JoinRequest
 
         return member;
     }
+
+    private static bool HasShortenedWord(string name) =>
+        name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Any(word => word.Count(char.IsLetter) < MinWordLetters);
 }

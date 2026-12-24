@@ -16,6 +16,10 @@ public class JoinRequestTests
     [InlineData("   ")]
     [InlineData("🔥 🔥")]
     [InlineData("Андрій 123")]
+    [InlineData("Настя К")]
+    [InlineData("Н Тестова")]
+    [InlineData("Настя Щ")]
+    [InlineData("Настя К'")]
     public void TrySetFullName_NotFullName_IsRejected(string name)
     {
         Assert.False(_request.TrySetFullName(name));

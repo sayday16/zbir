@@ -73,7 +73,7 @@ public sealed class JoinService(ZbirDbContext dbContext, BotSender sender, TimeP
 
         if (!request.TrySetFullName(text))
         {
-            await sender.TrySendAsync(userId, $"Потрібні ім'я та прізвище літерами. {AskName}", cancellationToken);
+            await sender.TrySendAsync(userId, $"Потрібні повні ім'я та прізвище, без скорочень до однієї літери. {AskName}", cancellationToken);
             return true;
         }
 
