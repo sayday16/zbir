@@ -30,12 +30,31 @@ public class JoinRequestTests
     public void Approve_UnknownName_CreatesLinkedMember()
     {
         Assert.True(_request.TrySetFullName("  Андрій Тестовий "));
+        _request.ConfirmName();
 
         var member = _request.Approve(existingMember: null, Now);
 
         Assert.Equal("Андрій Тестовий", member.DisplayName);
         Assert.Equal(TelegramUserId, member.TelegramUserId);
         Assert.Equal(_request.GroupId, member.GroupId);
+    }
+
+    [Fact]
+    public void Approve_NameNotConfirmed_Throws()
+    {
+        _request.TrySetFullName("Андрій Тестовий");
+
+        Assert.False(_request.IsSubmitted);
+        Assert.Throws<InvalidOperationException>(() => _request.Approve(existingMember: null, Now));
+    }
+
+    [Fact]
+    public void ConfirmName_NameCleared_Throws()
+    {
+        _request.TrySetFullName("Андрій Тестовий");
+        _request.ClearName();
+
+        Assert.Throws<InvalidOperationException>(_request.ConfirmName);
     }
 
     [Fact]
@@ -66,6 +85,7 @@ public class JoinRequestTests
         linked.LinkTelegram(TelegramUserId + 1);
         var foreign = Member.Create(Guid.NewGuid(), "Андрій Тестовий", Now);
         _request.TrySetFullName("Андрій Тестовий");
+        _request.ConfirmName();
 
         Assert.Null(_request.FindUnlinkedMember([linked, foreign]));
         Assert.Throws<InvalidOperationException>(() => _request.Approve(linked, Now));

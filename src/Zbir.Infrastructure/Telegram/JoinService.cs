@@ -13,6 +13,8 @@ public sealed class JoinService(ZbirDbContext dbContext, BotSender sender, TimeP
 
     private const string ApprovePrefix = "approve:";
     private const string RejectPrefix = "reject:";
+    private const string ConfirmNamePrefix = "name-yes:";
+    private const string ChangeNamePrefix = "name-no:";
     private const string AskName = "Напиши своє ім'я та прізвище так, як у банку. Наприклад: Андрій Тестовий.";
     private const string Waiting = "Заявка вже чекає на організатора. Я напишу, коли він відповість.";
 
@@ -49,6 +51,12 @@ public sealed class JoinService(ZbirDbContext dbContext, BotSender sender, TimeP
             await dbContext.SaveChangesAsync(cancellationToken);
         }
 
+        if (request is { NameConfirmationId: not null })
+        {
+            await AskNameConfirmationAsync(request, cancellationToken);
+            return;
+        }
+
         await sender.TrySendAsync(userId, request?.FullName is null ? AskName : Waiting, cancellationToken);
     }
 
@@ -56,7 +64,7 @@ public sealed class JoinService(ZbirDbContext dbContext, BotSender sender, TimeP
     {
         var request = await dbContext.JoinRequests
             .Where(request => request.TelegramUserId == userId)
-            .OrderBy(request => request.FullName != null)
+            .OrderBy(request => request.FullName != null && request.NameConfirmationId == null)
             .ThenByDescending(request => request.RequestedAt)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -65,7 +73,7 @@ public sealed class JoinService(ZbirDbContext dbContext, BotSender sender, TimeP
             return false;
         }
 
-        if (request.FullName is not null)
+        if (request.IsSubmitted)
         {
             await sender.TrySendAsync(userId, Waiting, cancellationToken);
             return true;
@@ -77,20 +85,8 @@ public sealed class JoinService(ZbirDbContext dbContext, BotSender sender, TimeP
             return true;
         }
 
-        var group = await dbContext.Groups.SingleAsync(group => group.Id == request.GroupId, cancellationToken);
-
-        if (group.OrganizerTelegramId == userId)
-        {
-            await ApproveAsync(request, cancellationToken);
-            return true;
-        }
-
         await dbContext.SaveChangesAsync(cancellationToken);
-        await sender.TrySendAsync(
-            userId,
-            "Дякую! Передав організатору, він має підтвердити, що це ти.",
-            cancellationToken);
-        await SendToOrganizerAsync(group, request, cancellationToken);
+        await AskNameConfirmationAsync(request, cancellationToken);
 
         return true;
     }
@@ -109,7 +105,9 @@ public sealed class JoinService(ZbirDbContext dbContext, BotSender sender, TimeP
 
         var groupIds = groups.Select(group => group.Id).ToArray();
         var requests = await dbContext.JoinRequests
-            .Where(request => groupIds.Contains(request.GroupId) && request.FullName != null)
+            .Where(request => groupIds.Contains(request.GroupId)
+                && request.FullName != null
+                && request.NameConfirmationId == null)
             .OrderBy(request => request.RequestedAt)
             .ToListAsync(cancellationToken);
 
@@ -131,19 +129,94 @@ public sealed class JoinService(ZbirDbContext dbContext, BotSender sender, TimeP
     public async Task DecideAsync(CallbackQuery query, CancellationToken cancellationToken)
     {
         var data = query.Data ?? string.Empty;
-        var isApproval = data.StartsWith(ApprovePrefix, StringComparison.Ordinal);
+        var idStart = data.IndexOf(':') + 1;
+        var prefix = data[..idStart];
 
-        if (!isApproval && !data.StartsWith(RejectPrefix, StringComparison.Ordinal)
-            || !Guid.TryParseExact(data[(data.IndexOf(':') + 1)..], "N", out var requestId))
+        if (!Guid.TryParseExact(data[idStart..], "N", out var id))
         {
-            await sender.TryAnswerAsync(query, "Невідома кнопка.", cancellationToken);
+            prefix = string.Empty;
+        }
+
+        switch (prefix)
+        {
+            case ConfirmNamePrefix or ChangeNamePrefix:
+                await DecideNameAsync(query, id, prefix == ConfirmNamePrefix, cancellationToken);
+                break;
+            case ApprovePrefix or RejectPrefix:
+                await DecideRequestAsync(query, id, prefix == ApprovePrefix, cancellationToken);
+                break;
+            default:
+                await sender.TryAnswerAsync(query, "Невідома кнопка.", cancellationToken);
+                break;
+        }
+    }
+
+    private async Task DecideNameAsync(
+        CallbackQuery query,
+        Guid confirmationId,
+        bool isCorrect,
+        CancellationToken cancellationToken)
+    {
+        var userId = query.From.Id;
+        var request = await dbContext.JoinRequests.SingleOrDefaultAsync(
+            request => request.NameConfirmationId == confirmationId && request.TelegramUserId == userId,
+            cancellationToken);
+
+        if (request is null)
+        {
+            await sender.TryAnswerAsync(query, "Ця кнопка вже не діє.", cancellationToken);
             return;
         }
 
+        var name = request.FullName;
+
+        if (isCorrect)
+        {
+            await SubmitAsync(request, cancellationToken);
+        }
+        else
+        {
+            request.ClearName();
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await sender.TrySendAsync(userId, AskName, cancellationToken);
+        }
+
+        await sender.TryAnswerAsync(query, isCorrect ? "Прийнято" : "Напиши ще раз", cancellationToken);
+        await sender.TryReplaceAsync(
+            query,
+            isCorrect ? $"Твоє ім'я: {name}" : $"Скасовано: {name}",
+            cancellationToken);
+    }
+
+    private async Task SubmitAsync(JoinRequest request, CancellationToken cancellationToken)
+    {
+        request.ConfirmName();
+        var group = await dbContext.Groups.SingleAsync(group => group.Id == request.GroupId, cancellationToken);
+
+        if (group.OrganizerTelegramId == request.TelegramUserId)
+        {
+            await ApproveAsync(request, cancellationToken);
+            return;
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await sender.TrySendAsync(
+            request.TelegramUserId,
+            "Дякую! Передав організатору, він має підтвердити, що це ти.",
+            cancellationToken);
+        await SendToOrganizerAsync(group, request, cancellationToken);
+    }
+
+    private async Task DecideRequestAsync(
+        CallbackQuery query,
+        Guid requestId,
+        bool isApproval,
+        CancellationToken cancellationToken)
+    {
         var request = await dbContext.JoinRequests
             .SingleOrDefaultAsync(request => request.Id == requestId, cancellationToken);
 
-        if (request?.FullName is null)
+        if (request is not { IsSubmitted: true })
         {
             await sender.TryAnswerAsync(query, "Цю заявку вже розглянуто.", cancellationToken);
             return;
@@ -193,6 +266,19 @@ public sealed class JoinService(ZbirDbContext dbContext, BotSender sender, TimeP
             "Готово, тебе додано до групи! Свій борг дивись командою /balance.",
             cancellationToken);
     }
+
+    private Task AskNameConfirmationAsync(JoinRequest request, CancellationToken cancellationToken) =>
+        sender.TrySendAsync(
+            request.TelegramUserId,
+            $"Тебе звати {request.FullName}, правильно?",
+            cancellationToken,
+            new InlineKeyboardMarkup(
+                InlineKeyboardButton.WithCallbackData(
+                    "Так, правильно",
+                    $"{ConfirmNamePrefix}{request.NameConfirmationId:N}"),
+                InlineKeyboardButton.WithCallbackData(
+                    "Ні, змінити",
+                    $"{ChangeNamePrefix}{request.NameConfirmationId:N}")));
 
     private async Task SendToOrganizerAsync(Group group, JoinRequest request, CancellationToken cancellationToken)
     {

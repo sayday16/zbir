@@ -294,6 +294,9 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("GroupId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("NameConfirmationId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("RequestedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -301,6 +304,9 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("NameConfirmationId")
+                        .IsUnique();
 
                     b.HasIndex("GroupId", "TelegramUserId")
                         .IsUnique();

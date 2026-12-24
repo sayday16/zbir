@@ -25,6 +25,10 @@ public sealed class JoinRequest
 
     public string? FullName { get; private set; }
 
+    public Guid? NameConfirmationId { get; private set; }
+
+    public bool IsSubmitted => FullName is not null && NameConfirmationId is null;
+
     public static JoinRequest Create(Guid groupId, long telegramUserId, DateTimeOffset requestedAt) =>
         new(Guid.CreateVersion7(), groupId, telegramUserId, requestedAt.ToUniversalTime());
 
@@ -40,8 +44,25 @@ public sealed class JoinRequest
         }
 
         FullName = name;
+        NameConfirmationId = Guid.NewGuid();
 
         return true;
+    }
+
+    public void ConfirmName()
+    {
+        if (FullName is null)
+        {
+            throw new InvalidOperationException("Full name is required.");
+        }
+
+        NameConfirmationId = null;
+    }
+
+    public void ClearName()
+    {
+        FullName = null;
+        NameConfirmationId = null;
     }
 
     public Member? FindUnlinkedMember(IEnumerable<Member> members)
@@ -64,11 +85,12 @@ public sealed class JoinRequest
 
     public Member Approve(Member? existingMember, DateTimeOffset approvedAt)
     {
-        var member = existingMember
-            ?? Member.Create(
-                GroupId,
-                FullName ?? throw new InvalidOperationException("Full name is required."),
-                approvedAt);
+        if (!IsSubmitted)
+        {
+            throw new InvalidOperationException("Full name is not confirmed.");
+        }
+
+        var member = existingMember ?? Member.Create(GroupId, FullName!, approvedAt);
 
         if (member.GroupId != GroupId)
         {

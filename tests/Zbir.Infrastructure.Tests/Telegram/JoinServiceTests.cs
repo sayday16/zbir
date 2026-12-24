@@ -77,8 +77,9 @@ public sealed class JoinServiceTests(PostgresFixture postgres) : IClassFixture<P
     {
         await _scenario.ConnectAsync();
 
-        await _scenario.JoinAsync(_playerId, "🔥");
+        await _scenario.EnterNameAsync(_playerId, "🔥");
         await _scenario.WriteAsync(_playerId, "Андрій Тестовий");
+        await _scenario.PressAsync(_playerId, "Так, правильно");
         await _scenario.PressAsync(_scenario.OrganizerId, "Так");
 
         Assert.NotNull(await _scenario.FindMemberAsync(_playerId));
@@ -88,8 +89,9 @@ public sealed class JoinServiceTests(PostgresFixture postgres) : IClassFixture<P
     public async Task Join_OrganizerCannotBeReached_KeepsRequestInList()
     {
         await _scenario.ConnectAsync();
+        await _scenario.EnterNameAsync(_playerId, "Андрій Тестовий");
         _scenario.Bot.MessageFailure = new ApiRequestException("Forbidden", 403);
-        await _scenario.JoinAsync(_playerId, "Андрій Тестовий");
+        await _scenario.PressAsync(_playerId, "Так, правильно");
         _scenario.Bot.MessageFailure = null;
 
         await _scenario.WriteAsync(_scenario.OrganizerId, "/requests");
@@ -98,7 +100,55 @@ public sealed class JoinServiceTests(PostgresFixture postgres) : IClassFixture<P
         Assert.NotNull(await _scenario.FindMemberAsync(_playerId));
     }
 
+    [Fact]
+    public async Task Join_NameNotConfirmed_IsNotShownToOrganizer()
+    {
+        await _scenario.ConnectAsync();
+
+        await _scenario.EnterNameAsync(_playerId, "Андрій Тестовий");
+        await _scenario.WriteAsync(_scenario.OrganizerId, "/requests");
+
+        Assert.Equal(
+            "Тебе звати Андрій Тестовий, правильно?",
+            _scenario.Bot.LastMessageTo(_playerId).Text);
+        Assert.Equal("Нових заявок немає.", _scenario.Bot.LastMessageTo(_scenario.OrganizerId).Text);
+    }
+
+    [Fact]
+    public async Task Join_NameChanged_SavesOnlyConfirmedName()
+    {
+        await _scenario.ConnectAsync();
+        await _scenario.EnterNameAsync(_playerId, "Андрій Тествий");
+        var oldButton = _scenario.FindButton("Так, правильно");
+        await _scenario.PressAsync(_playerId, "Ні, змінити");
+        await _scenario.WriteAsync(_playerId, "Андрій Тестовий");
+
+        await _scenario.PressAsync(_playerId, oldButton);
+        Assert.Equal(0, await CountSubmittedAsync());
+
+        await _scenario.PressAsync(_playerId, "Так, правильно");
+        await _scenario.PressAsync(_scenario.OrganizerId, "Так");
+
+        Assert.Equal("Андрій Тестовий", (await _scenario.FindMemberAsync(_playerId))?.DisplayName);
+    }
+
+    [Fact]
+    public async Task Join_AnotherUserPressesNameButton_ChangesNothing()
+    {
+        await _scenario.ConnectAsync();
+        await _scenario.EnterNameAsync(_playerId, "Андрій Тестовий");
+
+        await _scenario.PressAsync(TelegramScenario.NewTelegramId(), "Так, правильно");
+
+        Assert.Equal(0, await CountSubmittedAsync());
+    }
+
     public ValueTask DisposeAsync() => _scenario.DisposeAsync();
+
+    private Task<int> CountSubmittedAsync() => _scenario.QueryAsync(
+        dbContext => dbContext.JoinRequests.CountAsync(request => request.GroupId == _scenario.Group.Id
+            && request.FullName != null
+            && request.NameConfirmationId == null));
 
     private Task<int> CountMembersAsync() => _scenario.QueryAsync(
         dbContext => dbContext.Members.CountAsync(member => member.GroupId == _scenario.Group.Id));
