@@ -1,5 +1,5 @@
 import { GameState, Match, RecorderAction } from '../core/models';
-import { currentMatch, finishByTime, latestMatch, nextPair, scoreGoal, startMatch, undoGoal } from './match-rules';
+import { canMove, currentMatch, finishByTime, latestMatch, nextPair, scoreGoal, startMatch, undoGoal } from './match-rules';
 
 export function applyAction(state: GameState, action: RecorderAction): GameState {
   switch (action.type) {
@@ -22,6 +22,10 @@ export function applyAction(state: GameState, action: RecorderAction): GameState
     case 'finishByTime':
       return changeLatest(state, action.matchId, match => finishByTime(match, action.elapsedMs));
     case 'movePlayer':
+      if (!canMove(state.teams, action.memberId, action.teamId)) {
+        return state;
+      }
+
       return {
         ...state,
         teams: state.teams.map(team => {

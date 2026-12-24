@@ -6,6 +6,7 @@ public sealed class Game
 {
     public const int MinTeams = 3;
     public const int MaxTeams = 4;
+    public const int MaxSizeGapAfterMove = 2;
 
     private readonly List<Attendance> _attendances = [];
     private readonly List<Team> _teams = [];
@@ -110,8 +111,30 @@ public sealed class Game
         }
     }
 
+    public bool TryMovePlayer(Member member, Team team)
+    {
+        EnsureOwnTeam(team);
+        var currentTeamId = _players.SingleOrDefault(player => player.MemberId == member.Id)?.TeamId;
+
+        if (currentTeamId is { } teamId && teamId != team.Id)
+        {
+            var remaining = CountPlayers(teamId) - 1;
+
+            if (remaining == 0 || CountPlayers(team.Id) + 1 - remaining > MaxSizeGapAfterMove)
+            {
+                return false;
+            }
+        }
+
+        AssignPlayer(member, team);
+
+        return true;
+    }
+
     public void RemovePlayer(Guid memberId) =>
         _players.RemoveAll(player => player.MemberId == memberId);
+
+    private int CountPlayers(Guid teamId) => _players.Count(player => player.TeamId == teamId);
 
     private void ChangeTeamCount(int count)
     {

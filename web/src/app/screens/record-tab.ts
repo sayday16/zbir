@@ -5,7 +5,7 @@ import { formatElapsed, formatTime } from '../core/format';
 import { Match, Team } from '../core/models';
 import { Telegram } from '../core/telegram';
 import { GameContext } from '../game/game-context';
-import { REGULAR_TIME_MS, latestMatch, undoGoal } from '../game/match-rules';
+import { REGULAR_TIME_MS, canMove, latestMatch, undoGoal } from '../game/match-rules';
 import { ScreenLock } from './screen-lock';
 
 type Panel = 'move' | 'handOver';
@@ -28,15 +28,21 @@ type Panel = 'move' | 'handOver';
               <button
                 type="button"
                 class="line"
-                [disabled]="team.memberIds.includes(memberId)"
+                [disabled]="!canMove(game().teams, memberId, team.id)"
                 (click)="move(memberId, team.id)"
               >
-                Команда {{ team.number }}
+                Команда {{ team.number }}, гравців: {{ team.memberIds.length }}
               </button>
             }
+            <p class="hint">
+              Команда не може лишитися порожньою, а інша стати більшою за неї більш ніж на 2 гравців. Для обміну
+              переведи одного, потім іншого назад.
+            </p>
           } @else {
             <h2>Хто переходить?</h2>
-            <p class="hint">Склад зміниться з наступного матчу.</p>
+            <p class="hint">
+              {{ match() ? 'Поточний матч догравають у старому складі. ' : '' }}Склад зміниться з наступного матчу.
+            </p>
             @for (group of movable(); track group.name) {
               <h3>{{ group.name }}</h3>
               <div class="chips">
@@ -174,6 +180,7 @@ export class RecordTab {
   protected readonly context = inject(GameContext);
   protected readonly game = this.context.game;
   protected readonly recorder = this.context.recorder;
+  protected readonly canMove = canMove;
   protected readonly slots = [0, 1] as const;
   protected readonly panel = signal<Panel | null>(null);
   protected readonly movingId = signal<string | null>(null);

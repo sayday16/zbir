@@ -3,6 +3,7 @@ import { Goal, Match, RecorderAction, Team, TeamPair } from '../core/models';
 export const REGULAR_TIME_MS = 7 * 60 * 1000;
 export const GOALS_TO_WIN = 2;
 export const OPENING_NUMBER = 1;
+export const MAX_SIZE_GAP_AFTER_MOVE = 2;
 
 type StartMatch = Extract<RecorderAction, { type: 'startMatch' }>;
 
@@ -82,6 +83,19 @@ export function undoGoal(match: Match): Match {
   return lastGoal.elapsedMs === match.durationMs || isTiedOpening(undone)
     ? { ...undone, durationMs: null, isFinished: false, winnerTeamId: null }
     : withWinner(undone);
+}
+
+export function canMove(teams: Team[], memberId: string, teamId: string): boolean {
+  const from = teams.find(team => team.memberIds.includes(memberId));
+  const to = teams.find(team => team.id === teamId);
+
+  if (!to || from === to) {
+    return false;
+  }
+
+  const remaining = (from?.memberIds.length ?? 0) - 1;
+
+  return !from || (remaining > 0 && to.memberIds.length + 1 - remaining <= MAX_SIZE_GAP_AFTER_MOVE);
 }
 
 export function nextPair(teams: Team[], matches: Match[]): TeamPair | null {

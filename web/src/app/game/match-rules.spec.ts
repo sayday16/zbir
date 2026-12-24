@@ -1,6 +1,6 @@
 import { Match } from '../core/models';
 import { createGame, createMatch } from '../../testing/evening';
-import { finishByTime, nextPair, scoreGoal, undoGoal } from './match-rules';
+import { canMove, finishByTime, nextPair, scoreGoal, undoGoal } from './match-rules';
 
 const MINUTE = 60_000;
 const teams = createGame().teams;
@@ -61,6 +61,21 @@ describe('match rules', () => {
     const finished = finishByTime(scoreGoal(createMatch({ number: 1 }), 'a1', 1000), 7 * MINUTE);
 
     expect(undoGoal(finished).isFinished).toBe(false);
+  });
+
+  it('allows a swap and a newcomer but not an uneven move', () => {
+    const lineups = (...sizes: number[]) =>
+      sizes.map((size, index) => ({
+        id: `t${index}`,
+        number: index + 1,
+        memberIds: Array.from({ length: size }, (_, player) => `${index}-${player}`)
+      }));
+
+    expect(canMove(lineups(5, 5), '0-0', 't1')).toBe(true);
+    expect(canMove(lineups(4, 6), '0-0', 't1')).toBe(false);
+    expect(canMove(lineups(4, 6), '1-0', 't0')).toBe(true);
+    expect(canMove(lineups(1, 1), '0-0', 't1')).toBe(false);
+    expect(canMove(lineups(5, 9), 'newcomer', 't1')).toBe(true);
   });
 
   it('chooses the next pair', () => {

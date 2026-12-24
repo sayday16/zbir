@@ -129,6 +129,15 @@ describe('Recorder', () => {
     expect(store.state()!.teams.map(team => team.memberIds)).toEqual([['a1'], ['b1', 'b2'], ['c1', 'c2', 'a2']]);
   });
 
+  it('does not let a team lose all its players', async () => {
+    await open(2);
+    recorder.move('a1', 'b');
+    recorder.move('a2', 'b');
+    await store.sync();
+
+    expect(store.state()!.teams.map(team => team.memberIds.length)).toEqual([1, 3, 2]);
+  });
+
   it('stops recording after handing over', async () => {
     await open(2);
     recorder.handOver('c2');
