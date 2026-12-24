@@ -10,4 +10,9 @@ public static class GameErrors
     public const string PlayerInTwoTeams = "player_in_two_teams";
     public const string TeamsInUse = "teams_in_use";
     public const string GameNotStarted = "game_not_started";
+    public const string MatchNotFound = "match_not_found";
+    public const string MatchInProgress = "match_in_progress";
+    public const string MatchIdTaken = "match_id_taken";
+    public const string TimeOutOfRange = "time_out_of_range";
+    public const string RuleViolation = "rule_violation";
 }

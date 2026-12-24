@@ -15,6 +15,8 @@ public class GroupIsolationTests(ApiFixture api)
         var players = await foreign.AddPlayersAsync(3);
         Guid[][] lineups = [.. players.Select(player => new[] { player.Id })];
 
+        var report = new MatchReportInput(lineups[0], lineups[1], []);
+
         foreach (var id in new[] { gameId, Guid.NewGuid() })
         {
             (HttpMethod Method, string Path, object? Body)[] requests =
@@ -22,7 +24,9 @@ public class GroupIsolationTests(ApiFixture api)
                 (HttpMethod.Get, string.Empty, null),
                 (HttpMethod.Put, "/teams", new { lineups }),
                 (HttpMethod.Post, "/attendance", new { memberIds = lineups[0] }),
-                (HttpMethod.Delete, $"/attendance/{players[0].Id}", null)
+                (HttpMethod.Delete, $"/attendance/{players[0].Id}", null),
+                (HttpMethod.Post, "/matches", new PlayedMatchInput(Guid.NewGuid(), id, id, report)),
+                (HttpMethod.Put, $"/matches/{Guid.NewGuid()}", report)
             ];
 
             foreach (var (method, path, body) in requests)

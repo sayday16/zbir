@@ -29,6 +29,7 @@ public sealed class GameExceptionHandler(IProblemDetailsService problemDetails) 
             ProblemDetails =
             {
                 Status = httpContext.Response.StatusCode,
+                Detail = gameException.Detail,
                 Extensions = { ["code"] = gameException.Code }
             }
         });

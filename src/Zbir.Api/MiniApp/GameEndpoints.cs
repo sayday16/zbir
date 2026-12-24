@@ -26,6 +26,19 @@ internal static class GameEndpoints
             [AsParameters] GameContext context) =>
             context.ChangeAsync(
                 caller => setup.RevokeAttendanceAsync(caller, memberId, context.CancellationToken)));
+
+        game.MapPost("/matches", (
+            PlayedMatchInput input,
+            MatchReportService reports,
+            [AsParameters] GameContext context) =>
+            context.ChangeAsync(caller => reports.RecordAsync(caller, input, context.CancellationToken)));
+
+        game.MapPut("/matches/{matchId:guid}", (
+            Guid matchId,
+            MatchReportInput input,
+            MatchReportService reports,
+            [AsParameters] GameContext context) =>
+            context.ChangeAsync(caller => reports.CorrectAsync(caller, matchId, input, context.CancellationToken)));
     }
 
     private sealed record TeamsRequest(IReadOnlyList<IReadOnlyList<Guid>> Lineups);

@@ -8,9 +8,11 @@ public enum GameErrorKind
     Conflict = 4
 }
 
-public sealed class GameException(GameErrorKind kind, string code) : Exception(code)
+public sealed class GameException(GameErrorKind kind, string code, string? detail = null) : Exception(code)
 {
     public GameErrorKind Kind { get; } = kind;
 
     public string Code { get; } = code;
+
+    public string? Detail { get; } = detail;
 }
