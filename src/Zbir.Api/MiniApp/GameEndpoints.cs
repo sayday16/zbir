@@ -62,6 +62,16 @@ internal static class GameEndpoints
 
             return new ActionsResponse(results, state);
         });
+
+        game.MapGet("/late-actions", async (LateActionService lateActions, [AsParameters] GameContext context) =>
+            await lateActions.GetAsync(await context.GetCallerAsync(), context.CancellationToken));
+
+        game.MapPost("/late-actions/{actionId:guid}/review", (
+            Guid actionId,
+            LateActionService lateActions,
+            [AsParameters] GameContext context) =>
+            context.ChangeAsync(
+                caller => lateActions.MarkReviewedAsync(caller, actionId, context.CancellationToken)));
     }
 
     private sealed record TeamsRequest(IReadOnlyList<IReadOnlyList<Guid>> Lineups);

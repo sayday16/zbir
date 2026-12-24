@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Zbir.Domain.Games;
 using Zbir.Domain.Groups;
+using Zbir.Domain.Recording;
 using Zbir.Domain.Statistics;
 
 namespace Zbir.Infrastructure.Tests;
@@ -143,6 +144,34 @@ public class GameSchemaTests(PostgresFixture postgres) : IClassFixture<PostgresF
             () => SaveAsync(Match.Start(evening.Game, 2, evening.FirstTeam, evening.SecondTeam, StartsAt)));
 
         Assert.Equal(PostgresErrorCodes.UniqueViolation, (exception.InnerException as PostgresException)?.SqlState);
+    }
+
+    [Fact]
+    public async Task SaveChanges_TwoActiveRecordings_IsRejected()
+    {
+        var evening = await SaveEveningAsync();
+        var ended = RecordingSession.Start(evening.Game, evening.FirstLineup[0], StartsAt);
+        ended.End(StartsAt);
+        await SaveAsync(ended, RecordingSession.Start(evening.Game, evening.FirstLineup[0], StartsAt));
+
+        var exception = await Assert.ThrowsAsync<DbUpdateException>(
+            () => SaveAsync(RecordingSession.Start(evening.Game, evening.SecondLineup[0], StartsAt)));
+
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, (exception.InnerException as PostgresException)?.SqlState);
+    }
+
+    [Fact]
+    public async Task Database_RecordingByPlayerOfAnotherGroup_IsRejected()
+    {
+        var evening = await SaveEveningAsync();
+        var stranger = (await SaveEveningAsync()).FirstLineup[0];
+
+        await AssertRejectedAsync(
+            PostgresErrorCodes.ForeignKeyViolation,
+            $"""
+            INSERT INTO "RecordingSessions" ("Id", "GroupId", "GameId", "MemberId", "StartedAt")
+            VALUES ({Guid.NewGuid()}, {evening.Game.GroupId}, {evening.Game.Id}, {stranger.Id}, {StartsAt})
+            """);
     }
 
     private static Task<Game> LoadGameAsync(Persistence.ZbirDbContext dbContext, Guid gameId) =>

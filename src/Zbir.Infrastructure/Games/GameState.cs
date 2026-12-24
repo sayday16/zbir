@@ -13,6 +13,7 @@ public sealed record GameState(
     TeamPair? NextPair,
     RecordingState? Recording,
     bool CanRecord,
+    int LateActionCount,
     IReadOnlyList<IReadOnlyList<Guid>> PreviousLineups);
 
 public sealed record GameMemberState(Guid Id, string Name, bool? WillCome, bool HasAttended);

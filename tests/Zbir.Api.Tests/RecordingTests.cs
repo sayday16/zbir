@@ -232,6 +232,44 @@ public sealed class RecordingTests(ApiFixture api) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task LateAction_ReviewedByOrganizer_LeavesList()
+    {
+        var oldRecorder = _evening.Player(3, 1);
+        var sessionId = await TakeAsync(oldRecorder);
+        await TakeAsync(_evening.Player(3, 2), takesOver: true);
+        var late = StartMatch();
+        await SubmitAsync(oldRecorder, sessionId, late);
+        var organizer = _evening.Scenario.Organizer;
+
+        var actions = await _evening.Scenario.SendAsync<LateAction[]>(organizer, HttpMethod.Get, LatePath);
+        Assert.Equal([new LateAction(oldRecorder.Id, ApiFixture.Now, late)], actions);
+        Assert.Equal(1, (await _evening.GetStateAsync(organizer)).LateActionCount);
+        Assert.Equal(0, (await _evening.GetStateAsync(oldRecorder)).LateActionCount);
+
+        var state = await _evening.Scenario.SendAsync(organizer, HttpMethod.Post, $"{LatePath}/{late.Id}/review");
+
+        Assert.Equal(0, state.LateActionCount);
+        Assert.Empty(await _evening.Scenario.SendAsync<LateAction[]>(organizer, HttpMethod.Get, LatePath));
+    }
+
+    [Fact]
+    public async Task LateActions_NotOrganizer_IsForbidden()
+    {
+        await _evening.Scenario.AssertErrorAsync(
+            HttpStatusCode.Forbidden,
+            GameErrors.OrganizerOnly,
+            _evening.Player(3),
+            HttpMethod.Get,
+            LatePath);
+        await _evening.Scenario.AssertErrorAsync(
+            HttpStatusCode.Forbidden,
+            GameErrors.OrganizerOnly,
+            _evening.Player(3),
+            HttpMethod.Post,
+            $"{LatePath}/{Guid.NewGuid()}/review");
+    }
+
+    [Fact]
     public async Task HandOver_ToSittingPlayer_EndsOldSession()
     {
         var oldRecorder = _evening.Player(3);
@@ -288,6 +326,8 @@ public sealed class RecordingTests(ApiFixture api) : IAsyncLifetime
         Assert.False(await _evening.Scenario.QueryAsync(
             dbContext => dbContext.RecordedActions.AnyAsync(action => action.GameId == _evening.GameId)));
     }
+
+    private string LatePath => $"{_evening.Path}/late-actions";
 
     private StartMatchAction StartMatch() =>
         new(Guid.NewGuid(), _matchId, _evening.TeamId(1), _evening.TeamId(2), ApiFixture.Now);

@@ -33,6 +33,7 @@ public sealed class GameStateService(ZbirDbContext dbContext, TimeProvider timeP
             GetNextPair(game, matches),
             await GetRecordingAsync(caller, cancellationToken),
             RecorderEligibility.CanRecord(me, group, game, matches),
+            caller.IsOrganizer ? await CountLateActionsAsync(caller, cancellationToken) : 0,
             await GetPreviousLineupsAsync(game, cancellationToken));
     }
 
@@ -59,6 +60,13 @@ public sealed class GameStateService(ZbirDbContext dbContext, TimeProvider timeP
             lastActionAt,
             session.MemberId == caller.MemberId ? session.Id : null);
     }
+
+    private Task<int> CountLateActionsAsync(GameCaller caller, CancellationToken cancellationToken) =>
+        dbContext.RecordedActions.CountAsync(
+            action => action.GameId == caller.GameId
+                && action.Outcome == ActionOutcome.Late
+                && action.ReviewedAt == null,
+            cancellationToken);
 
     private async Task<IReadOnlyList<GameMemberState>> GetMembersAsync(
         Game game,
