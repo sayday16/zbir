@@ -1,0 +1,154 @@
+import { Goal, Match, RecorderAction, Team, TeamPair } from '../core/models';
+
+export const REGULAR_TIME_MS = 7 * 60 * 1000;
+export const GOALS_TO_WIN = 2;
+export const OPENING_NUMBER = 1;
+
+type StartMatch = Extract<RecorderAction, { type: 'startMatch' }>;
+
+export function currentMatch(matches: Match[]): Match | null {
+  return matches.find(match => !match.isFinished) ?? null;
+}
+
+export function latestMatch(matches: Match[]): Match | null {
+  return matches.at(-1) ?? null;
+}
+
+export function lastLiveGoal(match: Match): Goal | null {
+  return match.goals.length > 0 && match.goals.every(goal => goal.elapsedMs !== null)
+    ? match.goals.reduce((last, goal) => (goal.elapsedMs! > last.elapsedMs! ? goal : last))
+    : null;
+}
+
+export function isTiedOpening(match: Match): boolean {
+  return match.number === OPENING_NUMBER && match.firstScore === match.secondScore;
+}
+
+export function startMatch(matches: Match[], teams: Team[], action: StartMatch): Match | null {
+  const first = teams.find(team => team.id === action.firstTeamId);
+  const second = teams.find(team => team.id === action.secondTeamId);
+
+  if (currentMatch(matches) || !first?.memberIds.length || !second?.memberIds.length || first === second) {
+    return null;
+  }
+
+  return {
+    id: action.matchId,
+    number: (latestMatch(matches)?.number ?? OPENING_NUMBER - 1) + 1,
+    firstTeamId: first.id,
+    secondTeamId: second.id,
+    firstLineup: [...first.memberIds],
+    secondLineup: [...second.memberIds],
+    goals: [],
+    firstScore: 0,
+    secondScore: 0,
+    startedAt: action.startedAt,
+    durationMs: null,
+    isFinished: false,
+    winnerTeamId: null
+  };
+}
+
+export function scoreGoal(match: Match, memberId: string, elapsedMs: number): Match {
+  const isGoldenGoal = elapsedMs >= REGULAR_TIME_MS;
+  const isPlaying = match.firstLineup.includes(memberId) || match.secondLineup.includes(memberId);
+  const isLatest = match.goals.every(goal => goal.elapsedMs !== null && goal.elapsedMs < elapsedMs);
+
+  if (match.isFinished || !isPlaying || !isLatest || (isGoldenGoal && !isTiedOpening(match))) {
+    return match;
+  }
+
+  const scored = withGoals(match, [...match.goals, { memberId, elapsedMs }]);
+  const isDecided = isGoldenGoal || Math.max(scored.firstScore, scored.secondScore) === GOALS_TO_WIN;
+
+  return isDecided ? finish(scored, elapsedMs) : scored;
+}
+
+export function finishByTime(match: Match, elapsedMs: number): Match {
+  return match.isFinished || elapsedMs < REGULAR_TIME_MS || isTiedOpening(match)
+    ? match
+    : finish(match, REGULAR_TIME_MS);
+}
+
+export function undoGoal(match: Match): Match {
+  const lastGoal = lastLiveGoal(match);
+
+  if (!lastGoal) {
+    return match;
+  }
+
+  const undone = withGoals(match, match.goals.filter(goal => goal !== lastGoal));
+
+  return lastGoal.elapsedMs === match.durationMs || isTiedOpening(undone)
+    ? { ...undone, durationMs: null, isFinished: false, winnerTeamId: null }
+    : withWinner(undone);
+}
+
+export function nextPair(teams: Team[], matches: Match[]): TeamPair | null {
+  if (currentMatch(matches)) {
+    return null;
+  }
+
+  const ordered = [...teams].sort((left, right) => left.number - right.number);
+  const history = [...matches].sort((left, right) => right.number - left.number);
+  const last = history[0];
+
+  if (!last) {
+    return ordered.length < 2 ? null : { firstTeamId: ordered[0]!.id, secondTeamId: ordered[1]!.id };
+  }
+
+  const stayingTeamId = last.winnerTeamId ?? fresherTeamId(last, history);
+  const enteringTeam = ordered
+    .filter(team => !hasTeam(last, team.id))
+    .sort((left, right) => lastMatchNumber(left.id, history) - lastMatchNumber(right.id, history))[0];
+
+  return stayingTeamId && enteringTeam
+    ? { firstTeamId: stayingTeamId, secondTeamId: enteringTeam.id }
+    : null;
+}
+
+function fresherTeamId(last: Match, history: Match[]): string | null {
+  const firstStreak = streakOnField(last.firstTeamId, history);
+  const secondStreak = streakOnField(last.secondTeamId, history);
+
+  if (firstStreak === secondStreak) {
+    return null;
+  }
+
+  return firstStreak < secondStreak ? last.firstTeamId : last.secondTeamId;
+}
+
+function streakOnField(teamId: string, history: Match[]): number {
+  const satOut = history.findIndex(match => !hasTeam(match, teamId));
+
+  return satOut === -1 ? history.length : satOut;
+}
+
+function lastMatchNumber(teamId: string, history: Match[]): number {
+  return history.find(match => hasTeam(match, teamId))?.number ?? 0;
+}
+
+function hasTeam(match: Match, teamId: string): boolean {
+  return match.firstTeamId === teamId || match.secondTeamId === teamId;
+}
+
+function withGoals(match: Match, goals: Goal[]): Match {
+  return {
+    ...match,
+    goals,
+    firstScore: goals.filter(goal => match.firstLineup.includes(goal.memberId)).length,
+    secondScore: goals.filter(goal => match.secondLineup.includes(goal.memberId)).length
+  };
+}
+
+function finish(match: Match, durationMs: number): Match {
+  return withWinner({ ...match, durationMs, isFinished: true });
+}
+
+function withWinner(match: Match): Match {
+  if (!match.isFinished || match.firstScore === match.secondScore) {
+    return { ...match, winnerTeamId: null };
+  }
+
+  return { ...match, winnerTeamId: match.firstScore > match.secondScore ? match.firstTeamId : match.secondTeamId };
+}
