@@ -6,6 +6,7 @@
     <Project Path="src/Zbir.Worker/Zbir.Worker.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Zbir.Api.Tests/Zbir.Api.Tests.csproj" />
     <Project Path="tests/Zbir.Domain.Tests/Zbir.Domain.Tests.csproj" />
     <Project Path="tests/Zbir.Infrastructure.Tests/Zbir.Infrastructure.Tests.csproj" />
   </Folder>

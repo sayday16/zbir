@@ -34,7 +34,9 @@ services:
     build:
       context: .
       target: api
-    environment: *database
+    environment:
+      <<: *database
+      Telegram__Token: ${TELEGRAM_TOKEN:-}
     ports:
       - "127.0.0.1:8080:8080"
     restart: unless-stopped

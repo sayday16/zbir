@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Telegram.Bot;
+using Zbir.Infrastructure.Games;
 using Zbir.Infrastructure.Monobank;
 using Zbir.Infrastructure.Payments;
 using Zbir.Infrastructure.Persistence;
@@ -25,6 +26,9 @@ public static class DependencyInjection
             .AddScoped<AttendanceService>()
             .AddScoped<PaymentService>();
     }
+
+    public static IServiceCollection AddGames(this IServiceCollection services) =>
+        services.AddScoped<GameAccess>();
 
     public static IServiceCollection AddMonobankImport(this IServiceCollection services) =>
         services
