@@ -27,6 +27,23 @@ jobs:
       - run: dotnet build Zbir.slnx --no-restore -c Release
       - run: dotnet test Zbir.slnx --no-build -c Release
 
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
   compose:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -37,5 +54,7 @@ jobs:
       - run: docker compose up -d --build
       - name: Check health endpoint
         run: curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors http://localhost:8080/health
+      - name: Check Mini App page
+        run: curl --fail --silent --show-error http://localhost:8080/ | grep app-root
       - if: failure()
         run: docker compose logs
