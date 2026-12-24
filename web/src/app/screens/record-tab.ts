@@ -7,9 +7,10 @@ import { Telegram } from '../core/telegram';
 import { GameContext } from '../game/game-context';
 import { formatText } from '../game/match-format';
 import { canMove, latestMatch, regularTimeMs } from '../game/match-rules';
+import { guestTeams, onBench, onField, suggestBench } from '../game/substitutions';
 import { ScreenLock } from './screen-lock';
 
-type Panel = 'move' | 'handOver';
+type Panel = 'move' | 'handOver' | 'substitute';
 
 @Component({
   selector: 'app-record-tab',
@@ -22,7 +23,46 @@ type Panel = 'move' | 'handOver';
       <p class="empty">Складів ще немає. Організатор задає їх на вкладці «Склади».</p>
     } @else if (panel(); as open) {
       <section>
-        @if (open === 'move') {
+        @if (open === 'substitute') {
+          @if (canSubstitute()) {
+            @if (leavingId(); as leaving) {
+              <h2>Хто заходить замість: {{ context.nameOf(leaving) }}?</h2>
+              @if (benchFor(leaving); as bench) {
+                @if (bench.length > 0) {
+                  <h3>Лавка своєї команди</h3>
+                  <div class="chips">
+                    @for (id of bench; track id) {
+                      <button type="button" (click)="substitute(leaving, id)">{{ context.nameOf(id) }}</button>
+                    }
+                  </div>
+                }
+              }
+              @for (team of guests(); track team.id) {
+                <h3>Не грають, команда {{ team.number }}</h3>
+                <div class="chips">
+                  @for (id of team.memberIds; track id) {
+                    <button type="button" (click)="substitute(leaving, id)">{{ context.nameOf(id) }}</button>
+                  }
+                </div>
+              }
+              @if (guests().length > 0) {
+                <p class="hint">Гравець іншої команди зайде лише на цей матч, склади на вечір не зміняться.</p>
+              }
+            } @else {
+              <h2>Хто виходить?</h2>
+              @for (side of sidesToChange(); track side.teamId) {
+                <h3>Команда {{ context.teamNumber(side.teamId) }}</h3>
+                <div class="chips">
+                  @for (id of side.memberIds; track id) {
+                    <button type="button" (click)="leavingId.set(id)">{{ context.nameOf(id) }}</button>
+                  }
+                </div>
+              }
+            }
+          } @else {
+            <p class="empty">Час матчу вийшов, заміну зробити вже не можна.</p>
+          }
+        } @else if (open === 'move') {
           @if (movingId(); as memberId) {
             <h2>{{ context.fullNameOf(memberId) }}: у яку команду?</h2>
             @for (team of game().teams; track team.id) {
@@ -73,6 +113,14 @@ type Panel = 'move' | 'handOver';
         <section class="live">
           <p class="hint center">{{ phaseText(current) }}</p>
           <p class="timer" [class.over]="isOver(current)" role="timer">{{ timer(current) }}</p>
+          @if (current.pausedAt) {
+            <p class="banner warning center" role="status">Матч на паузі, час не йде</p>
+            @if (recorder().isMine()) {
+              <button type="button" class="primary wide big" (click)="recorder().resume()">Продовжити</button>
+            }
+          } @else if (recorder().isMine() && canSubstitute()) {
+            <button type="button" class="wide" (click)="recorder().pause()">Пауза</button>
+          }
           <div class="score">
             <span class="team-{{ context.teamNumber(current.firstTeamId) }}">
               Команда {{ context.teamNumber(current.firstTeamId) }}
@@ -89,7 +137,7 @@ type Panel = 'move' | 'handOver';
                   <button
                     type="button"
                     class="player fill-{{ context.teamNumber(side.teamId) }}"
-                    [disabled]="!recorder().isMine()"
+                    [disabled]="!recorder().isMine() || current.pausedAt !== null"
                     [attr.aria-label]="'Гол: ' + context.fullNameOf(id)"
                     (click)="score(id)"
                   >
@@ -97,10 +145,16 @@ type Panel = 'move' | 'handOver';
                     <small>{{ goalTimes(current, id) }}</small>
                   </button>
                 }
+                @if (side.bench.length > 0) {
+                  <p class="hint">На лавці: {{ namesOf(side.bench) }}</p>
+                }
               </div>
             }
           </div>
-          @if (recorder().isMine() && recorder().phase(current) === 'grace') {
+          @if (recorder().isMine() && canSubstitute() && sidesToChange().length > 0) {
+            <button type="button" class="wide" (click)="panel.set('substitute')">Заміна</button>
+          }
+          @if (recorder().isMine() && !current.pausedAt && recorder().phase(current) === 'grace') {
             <button type="button" class="primary wide" (click)="recorder().finish()">
               Закрити зараз ({{ graceSeconds(current) }})
             </button>
@@ -140,6 +194,19 @@ type Panel = 'move' | 'handOver';
                 </div>
               }
             </div>
+            @for (team of teamsWithSpare(); track team.id) {
+              <div class="bench" role="group" [attr.aria-label]="'Лавка команди ' + team.number">
+                <h3>Команда {{ team.number }}: на лавці {{ team.bench.length }}</h3>
+                <p class="hint">Натисни того, хто починає на лавці.</p>
+                <div class="chips">
+                  @for (id of team.memberIds; track id) {
+                    <button type="button" [attr.aria-pressed]="team.bench.includes(id)" (click)="sit(team.id, id)">
+                      {{ context.nameOf(id) }}
+                    </button>
+                  }
+                </div>
+              </div>
+            }
             <button type="button" class="primary wide big" [disabled]="!canStart()" (click)="start()">
               Почати матч
             </button>
@@ -153,10 +220,8 @@ type Panel = 'move' | 'handOver';
         </section>
       }
       @if (recorder().isMine()) {
-        @if (recorder().undoableGoal(); as goal) {
-          <button type="button" class="wide" (click)="recorder().undo()">
-            Скасувати гол: {{ context.nameOf(goal.memberId) }}
-          </button>
+        @if (undoText(); as text) {
+          <button type="button" class="wide" (click)="recorder().undo()">{{ text }}</button>
         } @else if (match()) {
           <button type="button" class="wide" (click)="cancelStart()">Скасувати початок матчу</button>
         }
@@ -195,6 +260,8 @@ export class RecordTab {
   protected readonly slots = [0, 1] as const;
   protected readonly panel = signal<Panel | null>(null);
   protected readonly movingId = signal<string | null>(null);
+  protected readonly leavingId = signal<string | null>(null);
+  private readonly chosenBench = signal<{ matchCount: number; benches: Record<string, string[]> } | null>(null);
 
   protected readonly match = computed(() => this.recorder().match());
   protected readonly latest = computed(() => latestMatch(this.game().matches));
@@ -212,6 +279,53 @@ export class RecordTab {
     const [first, second] = this.pair().map(id => this.game().teams.find(team => team.id === id));
 
     return !!first?.memberIds.length && !!second?.memberIds.length && first !== second;
+  });
+
+  protected readonly teamsWithSpare = computed(() => {
+    const { teams, matches, format } = this.game();
+    const chosen = this.chosenBench();
+
+    return this.pair()
+      .flatMap(id => teams.filter(team => team.id === id))
+      .map(team => {
+        const suggested = suggestBench(team, matches, format.playersOnField);
+        const own = chosen?.matchCount === matches.length ? chosen.benches[team.id] : undefined;
+        const isValid = own?.length === suggested.length && own.every(id => team.memberIds.includes(id));
+
+        return { ...team, bench: isValid ? own : suggested };
+      })
+      .filter(team => team.bench.length > 0);
+  });
+
+  protected readonly guests = computed(() => {
+    const match = this.match();
+
+    return match ? guestTeams(this.game().teams, match) : [];
+  });
+
+  protected readonly sidesToChange = computed(() => {
+    const match = this.match();
+
+    return match ? this.sides(match).filter(side => side.bench.length > 0 || this.guests().length > 0) : [];
+  });
+
+  protected readonly canSubstitute = computed(() => {
+    this.context.serverNow();
+    const match = this.match();
+
+    return !!match && this.recorder().phase(match) !== 'grace';
+  });
+
+  protected readonly undoText = computed(() => {
+    const event = this.recorder().undoable();
+
+    if (event?.substitution) {
+      const { inMemberId, outMemberId } = event.substitution;
+
+      return `Скасувати заміну: ${this.context.nameOf(inMemberId)} замість ${this.context.nameOf(outMemberId)}`;
+    }
+
+    return event?.goal ? `Скасувати гол: ${this.context.nameOf(event.goal.memberId)}` : null;
   });
 
   protected readonly candidates = computed(() =>
@@ -283,11 +397,40 @@ export class RecordTab {
     return Math.ceil(this.recorder().reopenLeft(match) / 1000);
   }
 
-  protected sides(match: Match): { teamId: string; memberIds: string[] }[] {
+  protected sides(match: Match): { teamId: string; memberIds: string[]; bench: string[] }[] {
     return [
-      { teamId: match.firstTeamId, memberIds: match.firstLineup },
-      { teamId: match.secondTeamId, memberIds: match.secondLineup }
-    ];
+      { teamId: match.firstTeamId, lineup: match.firstLineup },
+      { teamId: match.secondTeamId, lineup: match.secondLineup }
+    ].map(({ teamId, lineup }) => ({ teamId, memberIds: onField(lineup, match), bench: onBench(lineup, match) }));
+  }
+
+  protected namesOf(memberIds: string[]): string {
+    return memberIds.map(id => this.context.nameOf(id)).join(', ');
+  }
+
+  protected benchFor(memberId: string): string[] {
+    return this.sidesToChange().find(side => side.memberIds.includes(memberId))?.bench ?? [];
+  }
+
+  protected sit(teamId: string, memberId: string): void {
+    const bench = this.teamsWithSpare().find(team => team.id === teamId)!.bench;
+
+    if (bench.includes(memberId)) {
+      return;
+    }
+
+    const matchCount = this.game().matches.length;
+    const chosen = this.chosenBench();
+    const benches = chosen?.matchCount === matchCount ? chosen.benches : {};
+    this.chosenBench.set({ matchCount, benches: { ...benches, [teamId]: [...bench.slice(1), memberId] } });
+  }
+
+  protected substitute(outMemberId: string, inMemberId: string): void {
+    this.telegram.tap();
+
+    if (this.recorder().substitute(outMemberId, inMemberId)) {
+      this.closePanel();
+    }
   }
 
   protected goalTimes(match: Match, memberId: string): string {
@@ -314,7 +457,11 @@ export class RecordTab {
   protected start(): void {
     const [first, second] = this.pair();
     this.telegram.tap();
-    this.recorder().start(first!, second!);
+    this.recorder().start(
+      first!,
+      second!,
+      this.teamsWithSpare().flatMap(team => team.bench)
+    );
   }
 
   protected async cancelStart(): Promise<void> {
@@ -335,7 +482,8 @@ export class RecordTab {
     return (
       latest?.id === match.id &&
       latest.isFinished === match.isFinished &&
-      latest.goals.length === match.goals.length
+      latest.goals.length === match.goals.length &&
+      latest.substitutions.length === match.substitutions.length
     );
   }
 
@@ -352,6 +500,7 @@ export class RecordTab {
   protected closePanel(): void {
     this.panel.set(null);
     this.movingId.set(null);
+    this.leavingId.set(null);
   }
 
   protected async take(): Promise<void> {

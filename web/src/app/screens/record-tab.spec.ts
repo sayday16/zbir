@@ -70,6 +70,37 @@ describe('RecordTab', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('повернути матч');
   });
 
+  it('shows the pause and continues the match', async () => {
+    await open(createMatch({ startedAt: new Date(Date.now() - 5000).toISOString() }));
+    press('Пауза');
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+
+    expect(page.textContent).toContain('Матч на паузі');
+    expect([...page.querySelectorAll<HTMLButtonElement>('.player')].every(button => button.disabled)).toBe(true);
+
+    await new Promise(resolve => setTimeout(resolve, 650));
+    press('Продовжити');
+    await fixture.whenStable();
+    expect(page.textContent).not.toContain('Матч на паузі');
+  });
+
+  it('lets a player of the sitting team enter for one match', async () => {
+    await open(createMatch({ startedAt: new Date(Date.now() - 5000).toISOString() }));
+    const page = fixture.nativeElement as HTMLElement;
+    press('Заміна');
+    await fixture.whenStable();
+    press(context.nameOf('a1'));
+    await fixture.whenStable();
+    expect(page.textContent).toContain('команда 3');
+    expect(page.textContent).not.toContain('команда 2');
+
+    press(context.nameOf('c1'));
+    await fixture.whenStable();
+    expect(matches()[0]!.guestMemberIds).toEqual(['c1']);
+    expect(page.querySelector('.field')!.textContent).toContain(context.nameOf('c1'));
+  });
+
   it('asks before cancelling the start', async () => {
     await open(createMatch());
     press('Скасувати початок');

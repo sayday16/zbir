@@ -264,7 +264,7 @@ public class MatchTests
 
         match.Correct(new MatchReport(
             [.. _evening.Lineup(1).Skip(1)],
-            [.. _evening.Lineup(2), scorer],
+            [.. _evening.Lineup(2).Skip(1), scorer],
             [new ReportedGoal(scorer.Id)]));
 
         Assert.Equal(_evening.Team(2).Id, match.WinnerTeamId);

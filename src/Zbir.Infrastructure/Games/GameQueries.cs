@@ -25,6 +25,7 @@ internal static class GameQueries
         dbContext.Matches
             .Include(match => match.Players)
             .Include(match => match.Goals)
+            .Include(match => match.Substitutions)
             .Where(match => match.GameId == gameId)
             .OrderBy(match => match.Number)
             .AsSplitQuery()

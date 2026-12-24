@@ -2,7 +2,7 @@ import { Component, computed, inject, input, linkedSignal, output } from '@angul
 import { Api } from '../core/api';
 import { MatchReport } from '../core/models';
 import { GameContext } from '../game/game-context';
-import { MatchDraft, findProblem, newDraft, reportOf, scoreOf } from '../game/match-draft';
+import { MatchDraft, SubstitutionDraft, findProblem, newDraft, reportOf, scoreOf } from '../game/match-draft';
 
 type Side = 'firstLineup' | 'secondLineup';
 
@@ -86,6 +86,44 @@ type Side = 'firstLineup' | 'secondLineup';
         </select>
       </section>
     }
+    <section>
+      <h3>Починали на лавці</h3>
+      <div class="chips">
+        @for (id of players(); track id) {
+          <button type="button" [attr.aria-pressed]="draft().benchMemberIds.includes(id)" (click)="toggleBench(id)">
+            {{ context.nameOf(id) }}
+          </button>
+        }
+      </div>
+    </section>
+    <section>
+      <h3>Заміни</h3>
+      @for (item of draft().substitutions; track item.id) {
+        <div class="substitution">
+          <select aria-label="Хто вийшов" (change)="changeSubstitution(item.id, { outMemberId: valueOf($event) })">
+            <option value="" [selected]="!players().includes(item.outMemberId)">Хто вийшов?</option>
+            @for (id of players(); track id) {
+              <option [value]="id" [selected]="id === item.outMemberId">{{ context.nameOf(id) }}</option>
+            }
+          </select>
+          <select aria-label="Хто зайшов" (change)="changeSubstitution(item.id, { inMemberId: valueOf($event) })">
+            <option value="" [selected]="!players().includes(item.inMemberId)">Хто зайшов?</option>
+            @for (id of players(); track id) {
+              <option [value]="id" [selected]="id === item.inMemberId">{{ context.nameOf(id) }}</option>
+            }
+          </select>
+          <input
+            aria-label="Час заміни"
+            placeholder="хв:сек"
+            maxlength="6"
+            [value]="item.time"
+            (input)="changeSubstitution(item.id, { time: valueOf($event) })"
+          />
+          <button type="button" (click)="removeSubstitution(item.id)">Прибрати</button>
+        </div>
+      }
+      <button type="button" (click)="addSubstitution()">Додати заміну</button>
+    </section>
     @if (problem(); as text) {
       <p class="banner warning" aria-live="polite">{{ text }}</p>
     }
@@ -145,8 +183,39 @@ export class MatchEditor {
     this.change({ goals: this.draft().goals.filter(goal => goal.id !== id) });
   }
 
+  protected toggleBench(memberId: string): void {
+    const { benchMemberIds } = this.draft();
+    this.change({
+      benchMemberIds: benchMemberIds.includes(memberId)
+        ? benchMemberIds.filter(id => id !== memberId)
+        : [...benchMemberIds, memberId]
+    });
+  }
+
+  protected addSubstitution(): void {
+    this.change({
+      substitutions: [
+        ...this.draft().substitutions,
+        { id: crypto.randomUUID(), outMemberId: '', inMemberId: '', time: '', savedMs: null }
+      ]
+    });
+  }
+
+  protected changeSubstitution(id: string, changes: Partial<SubstitutionDraft>): void {
+    this.change({
+      substitutions: this.draft().substitutions.map(item => (item.id === id ? { ...item, ...changes } : item))
+    });
+  }
+
+  protected removeSubstitution(id: string): void {
+    this.change({ substitutions: this.draft().substitutions.filter(item => item.id !== id) });
+  }
+
   protected removePlayer(side: Side, memberId: string): void {
-    this.change({ [side]: this.draft()[side].filter(id => id !== memberId) });
+    this.change({
+      [side]: this.draft()[side].filter(id => id !== memberId),
+      benchMemberIds: this.draft().benchMemberIds.filter(id => id !== memberId)
+    });
   }
 
   protected addPlayer(side: Side, event: Event): void {

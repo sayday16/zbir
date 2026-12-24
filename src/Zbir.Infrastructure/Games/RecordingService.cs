@@ -135,6 +135,18 @@ public sealed class RecordingService(ZbirDbContext dbContext, TimeProvider timeP
                 case UndoGoalAction undo:
                     GameRules.Apply(evening.FindLatestMatch(undo.MatchId).UndoLastGoal);
                     break;
+                case SubstituteAction substitution:
+                    Substitute(evening, substitution);
+                    break;
+                case UndoSubstitutionAction undo:
+                    GameRules.Apply(evening.FindLatestMatch(undo.MatchId).UndoLastSubstitution);
+                    break;
+                case PauseMatchAction pause:
+                    GameRules.Apply(() => evening.FindLatestMatch(pause.MatchId).Pause(NotInFuture(pause.PausedAt)));
+                    break;
+                case ResumeMatchAction resume:
+                    GameRules.Apply(() => evening.FindLatestMatch(resume.MatchId).Resume(NotInFuture(resume.ResumedAt)));
+                    break;
                 case FinishByTimeAction finish:
                     FinishByTime(evening, finish);
                     break;
@@ -173,23 +185,30 @@ public sealed class RecordingService(ZbirDbContext dbContext, TimeProvider timeP
 
         var firstTeam = evening.Game.FindTeam(action.FirstTeamId);
         var secondTeam = evening.Game.FindTeam(action.SecondTeamId);
-        var now = timeProvider.GetUtcNow();
         var match = GameRules.Apply(() => Match.Start(
             evening.Game,
             evening.Matches.NextNumber(),
             firstTeam,
             secondTeam,
-            action.StartedAt < now ? action.StartedAt : now,
-            action.MatchId));
+            NotInFuture(action.StartedAt),
+            action.MatchId,
+            action.BenchMemberIds));
         evening.Matches.Add(match);
         dbContext.Matches.Add(match);
+    }
+
+    private DateTimeOffset NotInFuture(DateTimeOffset time)
+    {
+        var now = timeProvider.GetUtcNow();
+
+        return time < now ? time : now;
     }
 
     private void CancelMatch(Evening evening, CancelMatchAction action)
     {
         var match = evening.FindLatestMatch(action.MatchId);
 
-        if (match.IsFinished || match.Goals.Count > 0)
+        if (match.IsFinished || match.Goals.Count > 0 || match.Substitutions.Count > 0)
         {
             throw new GameException(GameErrorKind.Conflict, GameErrors.RuleViolation);
         }
@@ -203,6 +222,13 @@ public sealed class RecordingService(ZbirDbContext dbContext, TimeProvider timeP
         var match = evening.FindLatestMatch(action.MatchId);
         var elapsed = GameRules.ToElapsed(action.ElapsedMs);
         GameRules.Apply(() => match.ScoreGoal(action.MemberId, elapsed));
+    }
+
+    private static void Substitute(Evening evening, SubstituteAction action)
+    {
+        var match = evening.FindLatestMatch(action.MatchId);
+        var elapsed = GameRules.ToElapsed(action.ElapsedMs);
+        GameRules.Apply(() => match.Substitute(evening.Game, action.OutMemberId, action.InMemberId, elapsed));
     }
 
     private static void FinishByTime(Evening evening, FinishByTimeAction action)

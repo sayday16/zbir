@@ -1,5 +1,18 @@
 import { GameState, Match, RecorderAction } from '../core/models';
-import { canMove, currentMatch, finishByTime, latestMatch, nextPair, scoreGoal, startMatch, undoGoal } from './match-rules';
+import {
+  canMove,
+  currentMatch,
+  finishByTime,
+  latestMatch,
+  nextPair,
+  pauseMatch,
+  resumeMatch,
+  scoreGoal,
+  startMatch,
+  substitute,
+  undoGoal,
+  undoSubstitution
+} from './match-rules';
 
 export function applyAction(state: GameState, action: RecorderAction): GameState {
   switch (action.type) {
@@ -11,7 +24,7 @@ export function applyAction(state: GameState, action: RecorderAction): GameState
     case 'cancelMatch': {
       const match = currentMatch(state.matches);
 
-      return match?.id === action.matchId && match.goals.length === 0
+      return match?.id === action.matchId && match.goals.length === 0 && match.substitutions.length === 0
         ? withMatches(state, state.matches.filter(other => other !== match))
         : state;
     }
@@ -19,6 +32,14 @@ export function applyAction(state: GameState, action: RecorderAction): GameState
       return changeLatest(state, action.matchId, match => scoreGoal(match, action.memberId, action.elapsedMs));
     case 'undoGoal':
       return changeLatest(state, action.matchId, undoGoal);
+    case 'substitute':
+      return changeLatest(state, action.matchId, match => substitute(match, action, state.teams));
+    case 'undoSubstitution':
+      return changeLatest(state, action.matchId, undoSubstitution);
+    case 'pauseMatch':
+      return changeLatest(state, action.matchId, match => pauseMatch(match, action.pausedAt));
+    case 'resumeMatch':
+      return changeLatest(state, action.matchId, match => resumeMatch(match, action.resumedAt));
     case 'finishByTime':
       return changeLatest(state, action.matchId, match => finishByTime(match, action.elapsedMs));
     case 'movePlayer':
