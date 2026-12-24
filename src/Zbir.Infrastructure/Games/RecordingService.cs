@@ -88,6 +88,12 @@ public sealed class RecordingService(ZbirDbContext dbContext, TimeProvider timeP
                     outcome,
                     reason,
                     timeProvider.GetUtcNow());
+
+                if (outcome == ActionOutcome.Late && action is FinishByTimeAction)
+                {
+                    recordedAction.MarkReviewed(timeProvider.GetUtcNow());
+                }
+
                 knownActions.Add(action.Id, recordedAction);
                 dbContext.RecordedActions.Add(recordedAction);
                 await dbContext.SaveChangesAsync(cancellationToken);

@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { AppUpdate } from './core/app-update';
 import { Confirmation } from './core/confirmation';
 import { PhoneStorage } from './core/storage';
 import { Telegram } from './core/telegram';
@@ -17,6 +18,11 @@ import { GameScreen } from './screens/game-screen';
         <p class="banner danger" role="alert">
           Телефон не зберігає дії. Не закривай застосунок, доки все не надішлеться.
         </p>
+      } @else if (update.isReady()) {
+        <div class="banner update" role="status">
+          <span>Є нова версія. Записані дії збережуться.</span>
+          <button type="button" class="primary" (click)="update.install()">Оновити</button>
+        </div>
       }
       @if (gameId(); as id) {
         <app-game-screen [gameId]="id" (closed)="close()" />
@@ -48,6 +54,7 @@ export class App {
   private readonly stores = inject(GameStores);
 
   protected readonly telegram = inject(Telegram);
+  protected readonly update = inject(AppUpdate);
   protected readonly storage = inject(PhoneStorage);
   protected readonly confirmation = inject(Confirmation);
   protected readonly gameId = signal(this.stores.findUnfinishedGameId());

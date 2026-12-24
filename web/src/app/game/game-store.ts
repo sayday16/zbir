@@ -180,7 +180,7 @@ export class GameStore {
     const refused = this.queue().flatMap(({ action }) => {
       const result = outcomes.get(action.id);
 
-      return result && result.outcome !== 'applied'
+      return result && result.outcome !== 'applied' && !isLateFinish(action, result)
         ? [{ action, outcome: result.outcome, reason: result.reason }]
         : [];
     });
@@ -211,6 +211,10 @@ export class GameStore {
       } satisfies SavedGame);
     }
   }
+}
+
+function isLateFinish(action: RecorderAction, { outcome }: ActionResult): boolean {
+  return outcome === 'late' && action.type === 'finishByTime';
 }
 
 function isCurrentVersion(state: GameState): boolean {
