@@ -5,7 +5,8 @@ import { formatElapsed, formatTime } from '../core/format';
 import { Match, Team } from '../core/models';
 import { Telegram } from '../core/telegram';
 import { GameContext } from '../game/game-context';
-import { REGULAR_TIME_MS, canMove, latestMatch, undoGoal } from '../game/match-rules';
+import { formatText } from '../game/match-format';
+import { canMove, latestMatch, regularTimeMs, undoGoal } from '../game/match-rules';
 import { ScreenLock } from './screen-lock';
 
 type Panel = 'move' | 'handOver';
@@ -62,7 +63,7 @@ type Panel = 'move' | 'handOver';
               {{ member.name }}
             </button>
           } @empty {
-            <p class="empty">Немає кому: потрібен гравець команди, яка сидить, з прив'язаним Telegram.</p>
+            <p class="empty">Немає кому: потрібен гравець, який може записувати, з прив'язаним Telegram.</p>
           }
         }
         <button type="button" (click)="closePanel()">Назад</button>
@@ -115,6 +116,7 @@ type Panel = 'move' | 'handOver';
         }
         <section class="card">
           <h2>Наступний матч</h2>
+          <p class="hint">{{ formatText(game().format) }}</p>
           @if (recorder().isMine()) {
             <div class="pair">
               @for (slot of slots; track slot) {
@@ -164,7 +166,9 @@ type Panel = 'move' | 'handOver';
               {{ game().recording ? 'Забрати запис' : 'Узяти запис' }}
             </button>
           } @else {
-            <p class="hint">Записувати може організатор або гравець команди, яка сидить.</p>
+            <p class="hint">
+                Записувати може організатор або гравець команди, яка сидить. Якщо команд дві, будь-який їхній гравець.
+              </p>
           }
         </section>
       }
@@ -181,6 +185,7 @@ export class RecordTab {
   protected readonly game = this.context.game;
   protected readonly recorder = this.context.recorder;
   protected readonly canMove = canMove;
+  protected readonly formatText = formatText;
   protected readonly slots = [0, 1] as const;
   protected readonly panel = signal<Panel | null>(null);
   protected readonly movingId = signal<string | null>(null);
@@ -244,7 +249,7 @@ export class RecordTab {
     this.context.serverNow();
     const elapsed = this.recorder().elapsed(match);
 
-    return formatElapsed(this.recorder().phase(match) === 'grace' ? REGULAR_TIME_MS : elapsed);
+    return formatElapsed(this.recorder().phase(match) === 'grace' ? regularTimeMs(match) : elapsed);
   }
 
   protected phaseText(match: Match): string {

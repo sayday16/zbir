@@ -4,18 +4,39 @@ import { errorText } from '../core/error-text';
 import { plural } from '../core/format';
 import { ChatSummary, GameMember } from '../core/models';
 import { GameContext } from '../game/game-context';
-
-const MIN_TEAMS = 3;
-const MAX_TEAMS = 4;
+import { TEAM_COUNTS, formatText } from '../game/match-format';
+import { FormatChange, FormatEditor } from './format-editor';
 
 type Draft = { teamCount: number; teamOf: Map<string, number> };
 
 @Component({
   selector: 'app-teams-tab',
+  imports: [FormatEditor],
   template: `
     @if (missingText(); as text) {
       <p class="banner warning">{{ text }}</p>
     }
+    <section class="card">
+      <div class="between">
+        <h2>Формат гри</h2>
+        @if (canChangeFormat() && !isFormatOpen()) {
+          <button type="button" (click)="isFormatOpen.set(true)">Змінити</button>
+        }
+      </div>
+      @if (canChangeFormat() && isFormatOpen()) {
+        <app-format-editor
+          [source]="game().format"
+          [isBusy]="context.isBusy()"
+          (saved)="saveFormat($event)"
+          (closed)="isFormatOpen.set(false)"
+        />
+      } @else {
+        <p>{{ formatText(game().format) }}</p>
+        @if (game().isOrganizer && game().matches.length > 0) {
+          <p class="hint">Матчі вже були, тому формат цієї гри змінити не можна.</p>
+        }
+      }
+    </section>
     @if (draft(); as current) {
       <section>
         <div class="between">
@@ -88,7 +109,10 @@ export class TeamsTab {
 
   protected readonly context = inject(GameContext);
   protected readonly game = this.context.game;
-  protected readonly teamCounts = [MIN_TEAMS, MAX_TEAMS];
+  protected readonly teamCounts = TEAM_COUNTS;
+  protected readonly formatText = formatText;
+  protected readonly isFormatOpen = signal(false);
+  protected readonly canChangeFormat = computed(() => this.game().isOrganizer && this.game().matches.length === 0);
   protected readonly draft = signal<Draft | null>(null);
 
   protected readonly groups = computed(() => {
@@ -111,7 +135,7 @@ export class TeamsTab {
     const numbers = [...(this.draft()?.teamOf.values() ?? [])];
 
     return this.numbers()
-      .map(number => `Команда ${number}: ${numbers.filter(other => other === number).length}`)
+      .map(number => this.sizeText(number, numbers.filter(other => other === number).length))
       .join(', ');
   });
 
@@ -144,7 +168,8 @@ export class TeamsTab {
   }
 
   protected edit(): void {
-    this.draft.set(toDraft(this.game().teams.map(team => team.memberIds)));
+    const { teams, teamCount } = this.game();
+    this.draft.set({ ...toDraft(teams.map(team => team.memberIds)), teamCount });
   }
 
   protected usePrevious(): void {
@@ -172,6 +197,12 @@ export class TeamsTab {
     });
   }
 
+  protected async saveFormat({ format }: FormatChange): Promise<void> {
+    if (await this.context.change(() => this.api.setGameFormat(this.game().id, format))) {
+      this.isFormatOpen.set(false);
+    }
+  }
+
   protected async save(): Promise<void> {
     const { teamOf } = this.draft()!;
     const lineups = this.numbers().map(number =>
@@ -181,6 +212,13 @@ export class TeamsTab {
     if (await this.context.change(() => this.api.setTeams(this.game().id, lineups))) {
       this.draft.set(null);
     }
+  }
+
+  private sizeText(number: number, size: number): string {
+    const spare = size - this.game().format.playersOnField;
+    const note = spare > 0 ? ` (на заміні ${spare})` : spare < 0 ? ` (бракує ${-spare})` : '';
+
+    return `Команда ${number}: ${size}${note}`;
   }
 
   private async loadChat(): Promise<void> {
@@ -194,7 +232,7 @@ export class TeamsTab {
 
 function toDraft(lineups: string[][]): Draft {
   return {
-    teamCount: Math.max(MIN_TEAMS, lineups.length),
+    teamCount: lineups.length,
     teamOf: new Map(lineups.flatMap((lineup, index) => lineup.map(id => [id, index + 1] as const)))
   };
 }

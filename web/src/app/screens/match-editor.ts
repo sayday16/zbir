@@ -128,7 +128,7 @@ export class MatchEditor {
   protected chooseTeam(slot: 0 | 1, teamId: string): void {
     const ids = slot === 0 ? [teamId, this.teamIds()[1]] : [this.teamIds()[0], teamId];
     const [first, second] = ids.map(id => this.context.game().teams.find(team => team.id === id)!);
-    this.draft.set({ ...newDraft(this.draft().number, first!, second!), duration: this.draft().duration });
+    this.draft.set({ ...newDraft(this.draft(), first!, second!), duration: this.draft().duration });
   }
 
   protected addGoal(): void {

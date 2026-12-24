@@ -1,10 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { PhoneStorage } from '../core/storage';
-import { START, createGame, createMatch } from '../../testing/evening';
+import { LONG_FORMAT, START, createGame, createMatch } from '../../testing/evening';
 import { FakeServer } from '../../testing/fake-server';
 import { GameStore } from './game-store';
 import { GRACE_MS, Recorder } from './recorder';
-import { REGULAR_TIME_MS } from './match-rules';
+import { regularTimeMs } from './match-rules';
+
+const REGULAR_TIME_MS = regularTimeMs(createMatch());
 
 describe('Recorder', () => {
   let server: FakeServer;
@@ -118,6 +120,27 @@ describe('Recorder', () => {
     server.fault = null;
     await store.sync();
     expect(server.state.matches).toHaveLength(1);
+    expect(store.unapplied()).toEqual([]);
+  });
+
+  it('uses the format of a long game with two teams', async () => {
+    await open(2);
+    const { teams } = server.state;
+    server.state = { ...server.state, matches: [], teams: teams.slice(0, 2), format: LONG_FORMAT };
+    await store.sync();
+    recorder.start('a', 'b');
+
+    for (const minute of [5, 10, 15, 20, 25, 30]) {
+      goTo(minute * 60_000);
+      recorder.score(minute % 10 ? 'a1' : 'b1');
+    }
+
+    goTo(59 * 60_000);
+    expect(recorder.phase(match())).toBe('regular');
+    goTo(60 * 60_000 + GRACE_MS);
+    expect(match()).toMatchObject({ isFinished: true, firstScore: 3, secondScore: 3, durationMs: 60 * 60_000 });
+    expect(store.state()!.nextPair).toEqual({ firstTeamId: 'a', secondTeamId: 'b' });
+    await store.sync();
     expect(store.unapplied()).toEqual([]);
   });
 

@@ -4,7 +4,7 @@ import { canMove, currentMatch, finishByTime, latestMatch, nextPair, scoreGoal, 
 export function applyAction(state: GameState, action: RecorderAction): GameState {
   switch (action.type) {
     case 'startMatch': {
-      const match = startMatch(state.matches, state.teams, action);
+      const match = startMatch(state, action);
 
       return match ? withMatches(state, [...state.matches, match]) : state;
     }
