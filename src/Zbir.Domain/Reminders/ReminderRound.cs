@@ -14,7 +14,31 @@ public sealed class ReminderRound
 
     public DateTimeOffset? OrganizerAskedAt { get; private set; }
 
+    public DateTimeOffset? QueuedAt { get; private set; }
+
     public DateTimeOffset? CompletedAt { get; private set; }
 
     public static ReminderRound Create(Guid groupId, DateOnly date) => new(groupId, date);
+
+    public void AskOrganizer(DateTimeOffset askedAt) => OrganizerAskedAt ??= askedAt.ToUniversalTime();
+
+    public void Queue(DateTimeOffset queuedAt)
+    {
+        if (QueuedAt is not null || CompletedAt is not null)
+        {
+            throw new InvalidOperationException("The reminders are already queued.");
+        }
+
+        QueuedAt = queuedAt.ToUniversalTime();
+    }
+
+    public void Complete(DateTimeOffset completedAt)
+    {
+        if (QueuedAt is null || CompletedAt is not null)
+        {
+            throw new InvalidOperationException("Only a queued round can be completed once.");
+        }
+
+        CompletedAt = completedAt.ToUniversalTime();
+    }
 }
