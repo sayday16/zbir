@@ -16,6 +16,11 @@ internal static class DeliveryFailure
         _ => false
     };
 
+    public static TimeSpan? FindRequestedDelay(RequestException exception) =>
+        (exception as ApiRequestException)?.Parameters?.RetryAfter is { } seconds
+            ? TimeSpan.FromSeconds(seconds)
+            : null;
+
     public static bool IsRecipientUnavailable(RequestException exception) =>
         exception is ApiRequestException { ErrorCode: 400 or 403 };
 }

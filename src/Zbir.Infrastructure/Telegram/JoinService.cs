@@ -3,6 +3,7 @@ using Telegram.Bot.Types;
 using Telegram.Bot.Types.ReplyMarkups;
 using Zbir.Domain.Groups;
 using Zbir.Domain.Joining;
+using Zbir.Domain.Outbox;
 using Zbir.Infrastructure.Persistence;
 
 namespace Zbir.Infrastructure.Telegram;
@@ -124,10 +125,13 @@ public sealed class JoinService(ZbirDbContext dbContext, BotSender sender, TimeP
 
         foreach (var request in requests)
         {
-            await SendToOrganizerAsync(
-                groups.Single(group => group.Id == request.GroupId),
-                request,
-                cancellationToken);
+            var group = groups.Single(group => group.Id == request.GroupId);
+            await sender.TrySendAsync(
+                userId,
+                await FormatRequestAsync(group, request, cancellationToken),
+                cancellationToken,
+                new InlineKeyboardMarkup(CreateDecisionButtons(request).Select(
+                    button => InlineKeyboardButton.WithCallbackData(button.Text, button.Data))));
         }
     }
 
@@ -204,12 +208,22 @@ public sealed class JoinService(ZbirDbContext dbContext, BotSender sender, TimeP
             return;
         }
 
+        if (group.OrganizerTelegramId is { } organizerId)
+        {
+            dbContext.OutboxMessages.Add(OutboxMessage.Create(
+                group.Id,
+                OutboxKind.JoinRequest,
+                organizerId,
+                await FormatRequestAsync(group, request, cancellationToken),
+                timeProvider.GetUtcNow(),
+                buttons: CreateDecisionButtons(request)));
+        }
+
         await dbContext.SaveChangesAsync(cancellationToken);
         await sender.TrySendAsync(
             request.TelegramUserId,
             "Дякую! Передав організатору, він має підтвердити, що це ти.",
             cancellationToken);
-        await SendToOrganizerAsync(group, request, cancellationToken);
     }
 
     private async Task DecideRequestAsync(
@@ -242,11 +256,8 @@ public sealed class JoinService(ZbirDbContext dbContext, BotSender sender, TimeP
         else
         {
             dbContext.JoinRequests.Remove(request);
+            QueueResult(request, "Організатор не підтвердив заявку. Якщо це помилка, натисни «Приєднатися» ще раз.");
             await dbContext.SaveChangesAsync(cancellationToken);
-            await sender.TrySendAsync(
-                request.TelegramUserId,
-                "Організатор не підтвердив заявку. Якщо це помилка, натисни «Приєднатися» ще раз.",
-                cancellationToken);
         }
 
         var result = isApproval ? "Додано" : "Відхилено";
@@ -265,12 +276,17 @@ public sealed class JoinService(ZbirDbContext dbContext, BotSender sender, TimeP
         }
 
         dbContext.JoinRequests.Remove(request);
+        QueueResult(request, "Готово, тебе додано до групи! Свій борг дивись командою /balance.");
         await dbContext.SaveChangesAsync(cancellationToken);
-        await sender.TrySendAsync(
-            request.TelegramUserId,
-            "Готово, тебе додано до групи! Свій борг дивись командою /balance.",
-            cancellationToken);
     }
+
+    private void QueueResult(JoinRequest request, string text) =>
+        dbContext.OutboxMessages.Add(OutboxMessage.Create(
+            request.GroupId,
+            OutboxKind.JoinResult,
+            request.TelegramUserId,
+            text,
+            timeProvider.GetUtcNow()));
 
     private Task<JoinRequest?> FindLatestRequestAsync(long userId, CancellationToken cancellationToken) =>
         dbContext.JoinRequests
@@ -292,26 +308,24 @@ public sealed class JoinService(ZbirDbContext dbContext, BotSender sender, TimeP
                     "Ні, змінити",
                     $"{ChangeNamePrefix}{request.NameConfirmationId:N}")));
 
-    private async Task SendToOrganizerAsync(Group group, JoinRequest request, CancellationToken cancellationToken)
+    private async Task<string> FormatRequestAsync(
+        Group group,
+        JoinRequest request,
+        CancellationToken cancellationToken)
     {
-        if (group.OrganizerTelegramId is not { } organizerId)
-        {
-            return;
-        }
-
         var existingMember = await FindMemberAsync(request, cancellationToken);
         var note = existingMember is null
             ? string.Empty
             : $"\nУ списку вже є {existingMember.DisplayName} без Telegram. Після «Так» це буде одна людина.";
 
-        await sender.TrySendAsync(
-            organizerId,
-            $"{request.FullName} хоче приєднатися до «{group.Name}».{note}",
-            cancellationToken,
-            new InlineKeyboardMarkup(
-                InlineKeyboardButton.WithCallbackData("Так", $"{ApprovePrefix}{request.Id:N}"),
-                InlineKeyboardButton.WithCallbackData("Ні", $"{RejectPrefix}{request.Id:N}")));
+        return $"{request.FullName} хоче приєднатися до «{group.Name}».{note}";
     }
+
+    private static OutboxButton[] CreateDecisionButtons(JoinRequest request) =>
+    [
+        new("Так", $"{ApprovePrefix}{request.Id:N}"),
+        new("Ні", $"{RejectPrefix}{request.Id:N}")
+    ];
 
     private async Task<Member?> FindMemberAsync(JoinRequest request, CancellationToken cancellationToken) =>
         request.FindUnlinkedMember(await dbContext.Members

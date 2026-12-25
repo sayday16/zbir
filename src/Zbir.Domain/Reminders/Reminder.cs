@@ -31,17 +31,30 @@ public sealed class Reminder
         return new Reminder(round.GroupId, memberId, round.Date, debtKopecks, startedAt.ToUniversalTime());
     }
 
-    public void ConfirmSent() => Finish(ReminderStatus.Sent);
-
-    public void Reject() => Finish(ReminderStatus.Rejected);
-
-    private void Finish(ReminderStatus status)
+    public void ChangeDebt(long debtKopecks)
     {
-        if (Status != ReminderStatus.Sending)
+        EnsureSending();
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(debtKopecks);
+        DebtKopecks = debtKopecks;
+    }
+
+    public void Finish(ReminderStatus status)
+    {
+        EnsureSending();
+
+        if (status == ReminderStatus.Sending)
         {
-            throw new InvalidOperationException("Only a reminder that is being sent can be finished.");
+            throw new ArgumentException("A finished reminder needs a final status.", nameof(status));
         }
 
         Status = status;
+    }
+
+    private void EnsureSending()
+    {
+        if (Status != ReminderStatus.Sending)
+        {
+            throw new InvalidOperationException("Only a reminder that is being sent can be changed.");
+        }
     }
 }

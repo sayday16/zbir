@@ -6,6 +6,7 @@ using Telegram.Bot.Exceptions;
 using Telegram.Bot.Types;
 using Zbir.Domain;
 using Zbir.Domain.Groups;
+using Zbir.Domain.Outbox;
 using Zbir.Domain.Polls;
 using Zbir.Infrastructure.Payments;
 using Zbir.Infrastructure.Persistence;
@@ -246,16 +247,19 @@ public sealed class PollService(
     {
         var username = await profile.GetUsernameAsync(cancellationToken);
         poll.MarkUnconfirmed();
-        await dbContext.SaveChangesAsync(CancellationToken.None);
 
         if (group.OrganizerTelegramId is { } organizerId)
         {
-            await sender.TrySendAsync(
+            dbContext.OutboxMessages.Add(OutboxMessage.Create(
+                group.Id,
+                OutboxKind.PollCheck,
                 organizerId,
                 $"Не знаю, чи з'явилася голосувалка в групі «{group.Name}». Якщо її там немає, напиши в групі"
                 + $" /poll@{username}. Якщо є, видали її та напиши те саме, бо її голоси не зберігаються.",
-                cancellationToken);
+                timeProvider.GetUtcNow()));
         }
+
+        await dbContext.SaveChangesAsync(CancellationToken.None);
     }
 
     private static string FormatQuestion(DateTimeOffset gameStartsAt)

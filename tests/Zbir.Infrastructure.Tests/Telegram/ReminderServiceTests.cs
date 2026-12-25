@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Telegram.Bot.Exceptions;
 using Zbir.Domain.Groups;
 using Zbir.Domain.Ledger;
+using Zbir.Domain.Outbox;
 using Zbir.Domain.Payments;
 using Zbir.Domain.Reminders;
 using Zbir.Infrastructure.Monobank;
@@ -91,14 +92,15 @@ public sealed class ReminderServiceTests(PostgresFixture postgres) : IClassFixtu
     public async Task SendDue_ProcessStoppedWhileSending_DoesNotRepeat()
     {
         await StartAsync();
-        var member = await AddDebtorAsync("Андрій Тестовий", _playerId);
-        var round = ReminderRound.Create(_scenario.Group.Id, Tuesday);
-        await _scenario.SaveAsync(round, Reminder.Start(round, member.Id, 2000, _scenario.Time.GetUtcNow()));
+        await AddDebtorAsync("Андрій Тестовий", _playerId);
+        await QueueDueAsync();
+        await StartSendingAsync();
         _scenario.Time.Advance(TimeSpan.FromHours(1));
 
         await SendDueAsync();
 
         Assert.Empty(_scenario.Bot.TextsTo(_playerId));
+        Assert.Equal(ReminderStatus.Unconfirmed, (await LoadReminderAsync())?.Status);
     }
 
     [Theory]
@@ -112,12 +114,16 @@ public sealed class ReminderServiceTests(PostgresFixture postgres) : IClassFixtu
         _scenario.Bot.MessageFailures[_playerId] = failure;
         await SendDueAsync();
         _scenario.Bot.MessageFailures.Clear();
+        _scenario.Time.Advance(TimeSpan.FromHours(1));
 
         await SendDueAsync();
         await SendDueAsync();
 
         Assert.Single(_scenario.Bot.TextsTo(_playerId));
         Assert.Single(_scenario.Bot.TextsTo(otherId));
+        Assert.EndsWith(
+            "я його не повторюю:\nАндрій Тестовий: 20 грн",
+            Assert.Single(_scenario.Bot.TextsTo(_scenario.OrganizerId), text => text.Contains("Не знаю")));
     }
 
     [Theory]
@@ -128,8 +134,10 @@ public sealed class ReminderServiceTests(PostgresFixture postgres) : IClassFixtu
         await AddDebtorAsync("Андрій Тестовий", _playerId);
         _scenario.Bot.MessageFailures[_playerId] = failure;
         await SendDueAsync();
-        Assert.Null(await LoadReminderAsync());
+        await SendDueAsync();
+        Assert.Single(_scenario.Bot.TextsTo(_playerId));
         _scenario.Bot.MessageFailures.Clear();
+        _scenario.Time.Advance(TimeSpan.FromMinutes(1));
 
         await SendDueAsync();
         await SendDueAsync();
@@ -152,7 +160,7 @@ public sealed class ReminderServiceTests(PostgresFixture postgres) : IClassFixtu
         Assert.Single(_scenario.Bot.TextsTo(_playerId));
         Assert.EndsWith(
             "\nАндрій Тестовий: 20 грн\nБогдан Тестовий: 17,50 грн",
-            Assert.Single(_scenario.Bot.TextsTo(_scenario.OrganizerId), text => text.Contains("боржникам")));
+            Assert.Single(_scenario.Bot.TextsTo(_scenario.OrganizerId), text => text.Contains("напиши їм особисто")));
     }
 
     [Fact]
@@ -255,6 +263,95 @@ public sealed class ReminderServiceTests(PostgresFixture postgres) : IClassFixtu
     }
 
     [Fact]
+    public async Task Retry_StatementUnavailable_WaitsForFreshOne()
+    {
+        await StartWithFailedAttemptAsync();
+        _scenario.Statement.Failure = new MonobankException("Monobank request failed.");
+        _scenario.Time.Advance(TimeSpan.FromMinutes(3));
+        await SendDueAsync();
+        Assert.Single(_scenario.Bot.TextsTo(_playerId));
+        _scenario.Statement.Failure = null;
+        _scenario.Time.Advance(TimeSpan.FromMinutes(5));
+
+        await SendDueAsync();
+
+        Assert.Equal(2, _scenario.Bot.TextsTo(_playerId).Count);
+    }
+
+    [Fact]
+    public async Task Retry_PaidMeanwhile_IsCancelled()
+    {
+        await StartWithFailedAttemptAsync();
+        _scenario.Time.Advance(TimeSpan.FromMinutes(3));
+        _scenario.Statement.Add("Від: Андрій Тестовий", occurredAt: PaidAt);
+
+        await SendDueAsync();
+
+        Assert.Single(_scenario.Bot.TextsTo(_playerId));
+        Assert.Equal(ReminderStatus.Cancelled, (await LoadReminderAsync())?.Status);
+    }
+
+    [Fact]
+    public async Task Retry_DebtChangedMeanwhile_ShowsCurrentDebt()
+    {
+        await StartWithFailedAttemptAsync(debtKopecks: 4000);
+        _scenario.Time.Advance(TimeSpan.FromMinutes(3));
+        _scenario.Statement.Add("Від: Андрій Тестовий", occurredAt: PaidAt);
+
+        await SendDueAsync();
+
+        Assert.Contains("борг 20 грн", _scenario.Bot.TextsTo(_playerId)[^1]);
+        Assert.Equal(2000, (await LoadReminderAsync())?.DebtKopecks);
+    }
+
+    [Fact]
+    public async Task Retry_NewWaitingPayment_AsksOrganizerFirst()
+    {
+        await StartWithFailedAttemptAsync();
+        _scenario.Time.Advance(TimeSpan.FromMinutes(3));
+        var externalId = _scenario.Statement.Add("Від: Невідомий", occurredAt: PaidAt);
+        await SendDueAsync();
+        await SendDueAsync();
+        Assert.Single(_scenario.Bot.TextsTo(_playerId));
+        Assert.Single(_scenario.Bot.TextsTo(_scenario.OrganizerId), text => text.Contains("нерозібрані платежі: 1"));
+        await IgnorePaymentAsync(externalId);
+        _scenario.Time.Advance(TimeSpan.FromMinutes(5));
+
+        await SendDueAsync();
+
+        Assert.Equal(2, _scenario.Bot.TextsTo(_playerId).Count);
+    }
+
+    [Fact]
+    public async Task Retry_NoConnectionUntilEvening_ReportsToOrganizer()
+    {
+        await StartWithFailedAttemptAsync();
+        _scenario.Time.AdjustTime(TelegramScenario.Kyiv("2026-01-20T21:00"));
+
+        await SendDueAsync();
+        await SendDueAsync();
+
+        Assert.Single(_scenario.Bot.TextsTo(_playerId));
+        Assert.Equal(ReminderStatus.Expired, (await LoadReminderAsync())?.Status);
+        Assert.EndsWith(
+            "\nАндрій Тестовий: 20 грн",
+            Assert.Single(_scenario.Bot.TextsTo(_scenario.OrganizerId), text => text.Contains("напиши їм особисто")));
+    }
+
+    [Fact]
+    public async Task Retry_RemindersTurnedOff_IsCancelled()
+    {
+        await StartWithFailedAttemptAsync();
+        await RemoveScheduleAsync();
+        _scenario.Time.Advance(TimeSpan.FromMinutes(1));
+
+        await SendDueAsync();
+
+        Assert.Single(_scenario.Bot.TextsTo(_playerId));
+        Assert.Equal(ReminderStatus.Cancelled, (await LoadReminderAsync())?.Status);
+    }
+
+    [Fact]
     public async Task Database_SecondReminderOnSameDay_IsRejected()
     {
         await StartAsync();
@@ -264,6 +361,18 @@ public sealed class ReminderServiceTests(PostgresFixture postgres) : IClassFixtu
 
         await Assert.ThrowsAsync<DbUpdateException>(() => _scenario.SaveAsync(
             Reminder.Start(round, member.Id, 2000, _scenario.Time.GetUtcNow())));
+    }
+
+    [Fact]
+    public async Task Database_SecondMessageForReminder_IsRejected()
+    {
+        await StartAsync();
+        await AddDebtorAsync("Андрій Тестовий", _playerId);
+        await SendDueAsync();
+        var reminder = await LoadReminderAsync();
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => _scenario.SaveAsync(
+            OutboxMessage.CreateForReminder(reminder!, _playerId, "Text", _scenario.Time.GetUtcNow())));
     }
 
     public static TheoryData<Exception> UnknownDeliveries() =>
@@ -328,10 +437,36 @@ public sealed class ReminderServiceTests(PostgresFixture postgres) : IClassFixtu
         return member;
     }
 
+    private async Task StartWithFailedAttemptAsync(long debtKopecks = 2000)
+    {
+        await StartAsync();
+        await AddDebtorAsync("Андрій Тестовий", _playerId, debtKopecks);
+        _scenario.Bot.MessageFailures[_playerId] = new RequestException(
+            "No connection",
+            new HttpRequestException(HttpRequestError.ConnectionError, "No connection"));
+        await SendDueAsync();
+        _scenario.Bot.MessageFailures.Clear();
+        Assert.Single(_scenario.Bot.TextsTo(_playerId));
+    }
+
     private async Task SendDueAsync()
     {
+        await QueueDueAsync();
+        await _scenario.SendOutboxAsync();
+    }
+
+    private async Task QueueDueAsync()
+    {
         await using var scope = _scenario.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<ReminderService>().SendDueAsync(CancellationToken.None);
+        await scope.ServiceProvider.GetRequiredService<ReminderService>().QueueDueAsync(CancellationToken.None);
+    }
+
+    private async Task StartSendingAsync()
+    {
+        await using var dbContext = postgres.CreateContext();
+        var message = await dbContext.OutboxMessages.SingleAsync(message => message.GroupId == _scenario.Group.Id);
+        message.StartAttempt(_scenario.Time.GetUtcNow());
+        await dbContext.SaveChangesAsync();
     }
 
     private async Task IgnorePaymentAsync(string externalId)
