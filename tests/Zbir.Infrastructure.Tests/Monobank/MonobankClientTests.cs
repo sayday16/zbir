@@ -34,7 +34,9 @@ public sealed class MonobankClientTests : IDisposable
 
         var jars = await CreateClient().GetJarsAsync();
 
-        Assert.Equal([new MonobankJar(JarId, "На футзал", 980, 4000)], jars);
+        Assert.Equal(
+            [new MonobankJar(JarId, "На футзал", 980, 4000, "https://send.monobank.ua/jar/test-send-id")],
+            jars);
         var request = Assert.Single(_server.Requests);
         Assert.Equal("/personal/client-info", request.Path);
         Assert.Equal(Token, request.Token);

@@ -10,8 +10,10 @@ using Telegram.Bot.Types.ReplyMarkups;
 using Zbir.Domain;
 using Zbir.Domain.Groups;
 using Zbir.Domain.Polls;
+using Zbir.Infrastructure.Payments;
 using Zbir.Infrastructure.Persistence;
 using Zbir.Infrastructure.Telegram;
+using Zbir.Infrastructure.Tests.Payments;
 
 namespace Zbir.Infrastructure.Tests.Telegram;
 
@@ -31,6 +33,10 @@ internal sealed class TelegramScenario(PostgresFixture postgres) : IAsyncDisposa
     public string Code { get; } = Guid.NewGuid().ToString("N");
 
     public FakeBot Bot { get; } = new();
+
+    public FakeStatementSource Statement { get; } = new();
+
+    public bool ImportsPayments { get; init; } = true;
 
     public FakeTimeProvider Time { get; } = new(Kyiv("2026-01-18T15:00"));
 
@@ -154,12 +160,21 @@ internal sealed class TelegramScenario(PostgresFixture postgres) : IAsyncDisposa
         Text = text
     };
 
-    private ServiceProvider CreateServices() =>
-        new ServiceCollection()
+    private ServiceProvider CreateServices()
+    {
+        var services = new ServiceCollection()
             .AddLogging()
             .AddSingleton<TimeProvider>(Time)
             .AddSingleton<ITelegramBotClient>(Bot)
             .AddScoped(_ => postgres.CreateContext())
-            .AddTelegramServices()
-            .BuildServiceProvider(validateScopes: true);
+            .AddScoped<PaymentService>()
+            .AddTelegramServices();
+
+        if (ImportsPayments)
+        {
+            services.AddSingleton<IStatementSource>(Statement).AddScoped<StatementImporter>();
+        }
+
+        return services.BuildServiceProvider(validateScopes: true);
+    }
 }

@@ -8,6 +8,8 @@ internal sealed record JarResponse
 
     public string? Title { get; init; }
 
+    public string? SendId { get; init; }
+
     public required int CurrencyCode { get; init; }
 
     public required long Balance { get; init; }

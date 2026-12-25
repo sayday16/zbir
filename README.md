@@ -2,7 +2,7 @@
 
 Zbir helps a futsal group collect money for games and keep match statistics. Players use it through a Telegram bot and a Telegram Mini App that records matches live.
 
-The project is in progress. It has the skeleton (the solution, the database, containers and CI), a read-only monobank client, the domain model with its tables, payments (game charges, statement import and payer matching), a Telegram bot that registers players, posts the weekly poll and shows debts, and the Mini App for teams, attendance and live match recording. Payments are managed with worker commands for now.
+The project is in progress. It has the skeleton (the solution, the database, containers and CI), a read-only monobank client, the domain model with its tables, payments (game charges, statement import and payer matching), a Telegram bot that registers players, posts the weekly poll, shows debts and reminds about them, and the Mini App for teams, attendance and live match recording. Payments are managed with worker commands for now.
 
 ## Architecture
 
@@ -45,6 +45,8 @@ flowchart LR
 - **HTTP logging is off for monobank**, because request addresses contain jar ids.
 - **The bot reads updates with long polling.** It needs no public address. An update is confirmed after it is handled, and it is retried while the database is unavailable.
 - **A poll is reserved in the database before it is sent.** If the result of sending is unknown, the bot does not repeat it and asks the organizer. A poll that was certainly not delivered is sent again.
+- **A reminder is saved before it is sent.** The database allows one reminder per member a day. If the result of sending is unknown, for example after a crash, the reminder is not repeated: a lost reminder is better than a duplicate. A reminder that was certainly not delivered is sent later.
+- **Reminders use a fresh statement.** The worker imports payments first. If the import fails, nobody is reminded by old data and the worker tries again in five minutes, until 21:00 Kyiv time.
 - **Telegram accounts are linked with approval.** A player enters a full name and the organizer confirms it, so nobody can claim another person's debt.
 - **The Mini App user is taken from a verified signature.** The server checks the Telegram `initData` signature on every request and never trusts a user id from the client. A signature is accepted for 24 hours.
 - **A game of another group looks like a missing one.** Every request first finds the caller among the members of the group that owns the game.
@@ -78,6 +80,14 @@ flowchart LR
 - A top-up from the jar owner's own card (`З Чорної картки`) is credited to the owner.
 - The organizer can split a payment, move it to another member or ignore it. Corrections are reversals.
 - Withdrawals and other currencies are ignored. Operations on hold are imported after they settle.
+
+## Reminder rules
+
+- Reminders are off until the organizer sets a day and a time. They go to private chats, so nobody sees the debts of others.
+- While the group has payments waiting for review, the bot asks the organizer to resolve them, once a day, and reminds nobody.
+- When all reminders are sent, the organizer gets the debtors that the bot cannot write to.
+- A round that could not finish by 21:00 is skipped until the next week.
+- A group without a jar needs no statement, because its payments are recorded by hand.
 
 ## Run
 
@@ -181,6 +191,12 @@ Requirements: everything from [Manage payments](#manage-payments) and a bot crea
 
 4. Add the bot to the group chat and send the printed `/connect` message there. Whoever sends it becomes the organizer.
 5. Every player presses the join button, sends a full name and confirms it. The organizer approves it in a private chat with the bot.
+
+6. Turn on weekly reminders about debts, in Kyiv time and before 21:00. With the monobank token the command also saves the public link of the jar for the message. Use `off` instead of the day and time to stop them:
+
+   ```bash
+   dotnet run --project src/Zbir.Worker -- telegram reminders <groupId> Tuesday 13:00
+   ```
 
 | Command | Where | Result |
 | --- | --- | --- |

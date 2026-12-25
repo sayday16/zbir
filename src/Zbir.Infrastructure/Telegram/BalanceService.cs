@@ -68,13 +68,8 @@ public sealed class BalanceService(ZbirDbContext dbContext, BotSender sender, Ti
 
     private static string FormatBalance(long kopecks) => kopecks switch
     {
-        < 0 => $"Твій борг: {FormatAmount(-kopecks)}",
+        < 0 => $"Твій борг: {MoneyText.Format(-kopecks)}",
         0 => "Боргу немає.",
-        _ => $"Боргу немає. На балансі: {FormatAmount(kopecks)}"
+        _ => $"Боргу немає. На балансі: {MoneyText.Format(kopecks)}"
     };
-
-    private static string FormatAmount(long kopecks) =>
-        kopecks % 100 == 0
-            ? $"{kopecks / 100} грн"
-            : $"{kopecks / 100},{kopecks % 100:00} грн";
 }

@@ -55,7 +55,8 @@ if (hasTelegramToken)
 {
     builder.Services
         .AddHostedService<TelegramUpdatesJob>()
-        .AddHostedService<GamePollsJob>();
+        .AddHostedService<GamePollsJob>()
+        .AddHostedService<RemindersJob>();
 }
 
 if (hasMonobankToken)
