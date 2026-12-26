@@ -5,8 +5,9 @@ namespace Zbir.Worker;
 public sealed class GamePollsJob(
     IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
+    JobHeartbeat heartbeat,
     ILogger<GamePollsJob> logger)
-    : RepeatingJob(scopeFactory, timeProvider, logger, Interval)
+    : RepeatingJob(scopeFactory, timeProvider, heartbeat, logger, Interval)
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
 

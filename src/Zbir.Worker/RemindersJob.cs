@@ -5,8 +5,9 @@ namespace Zbir.Worker;
 public sealed class RemindersJob(
     IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
+    JobHeartbeat heartbeat,
     ILogger<RemindersJob> logger)
-    : RepeatingJob(scopeFactory, timeProvider, logger, Interval)
+    : RepeatingJob(scopeFactory, timeProvider, heartbeat, logger, Interval)
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
 

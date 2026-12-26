@@ -7,8 +7,9 @@ namespace Zbir.Worker;
 public sealed class PaymentImportJob(
     IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
+    JobHeartbeat heartbeat,
     ILogger<PaymentImportJob> logger)
-    : RepeatingJob(scopeFactory, timeProvider, logger, Interval)
+    : RepeatingJob(scopeFactory, timeProvider, heartbeat, logger, Interval)
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
 
