@@ -18,7 +18,7 @@ internal static class ReminderText
     }
 
     public static string FormatReviewRequest(Group group, int waitingCount) =>
-        $"У групі «{group.Name}» нерозібрані платежі: {waitingCount}. Розбери їх, і я нагадаю боржникам."
+        $"У групі «{group.Name}» нерозібрані платежі: {waitingCount}. Розбери їх командою /payments, і я нагадаю боржникам."
         + $" Чекаю сьогодні до {ReminderSchedule.EndTime:HH\\:mm}.";
 
     public static string FormatReport(

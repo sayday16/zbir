@@ -63,6 +63,44 @@ public class PaymentServiceTests(PostgresFixture postgres) : IClassFixture<Postg
     }
 
     [Fact]
+    public async Task TryAssignAsync_ConcurrentDecisionsFromSameCard_AppliesOnlyFirst()
+    {
+        await _scenario.StartAsync();
+        var first = await _scenario.AddMemberAsync("Андрій Тестовий");
+        var second = await _scenario.AddMemberAsync("Богдан Вигаданий");
+        var transactionId = await ImportAsync(Nickname);
+        var version = (await UseAsync(service => service.FindReviewAsync(transactionId)))!.Version;
+
+        var results = await Task.WhenAll(new[] { first, second, first, second }.Select(member => UseAsync(
+            service => service.TryAssignAsync(
+                transactionId,
+                [new RequestedShare(member.Id)],
+                remembersPayer: false,
+                version))));
+
+        Assert.Single(results, isAssigned => isAssigned);
+        Assert.Equal(
+            2000,
+            await _scenario.GetBalanceAsync(first) + await _scenario.GetBalanceAsync(second));
+        Assert.Equal(1, await _scenario.QueryAsync(
+            dbContext => dbContext.LedgerEntries.CountAsync(entry => entry.BankTransactionId == transactionId)));
+    }
+
+    [Fact]
+    public async Task TryIgnoreAsync_OldVersion_KeepsCredit()
+    {
+        await _scenario.StartAsync();
+        var member = await _scenario.AddMemberAsync("Андрій Тестовий");
+        var transactionId = await ImportAsync(Nickname);
+        var version = (await UseAsync(service => service.FindReviewAsync(transactionId)))!.Version;
+        await AssignAsync(transactionId, member);
+
+        Assert.False(await UseAsync(service => service.TryIgnoreAsync(transactionId, version)));
+
+        Assert.Equal(2000, await _scenario.GetBalanceAsync(member));
+    }
+
+    [Fact]
     public async Task AssignAsync_WrongMemberCorrected_MovesPaymentAndForgetsMistake()
     {
         await _scenario.StartAsync();

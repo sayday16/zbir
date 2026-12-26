@@ -9,10 +9,12 @@ public sealed class TelegramUpdateHandler(
     GroupChatService groupChats,
     JoinService joining,
     PollService polls,
-    BalanceService balances)
+    BalanceService balances,
+    PaymentReviewService paymentReviews)
 {
     private const string Help =
-        "Я веду збори на футзал.\n/balance - мій борг\n/requests - заявки гравців (для організатора)";
+        "Я веду збори на футзал.\n/balance - мій борг\n/requests - заявки гравців (для організатора)"
+        + "\n/payments - нерозібрані платежі (для організатора)";
 
     private static readonly HashSet<MessageType> UnreadableTypes =
     [
@@ -35,6 +37,9 @@ public sealed class TelegramUpdateHandler(
         {
             case { PollAnswer: { } answer }:
                 await polls.RecordVoteAsync(answer, cancellationToken);
+                break;
+            case { CallbackQuery: { } query } when PaymentButton.IsMatch(query.Data):
+                await paymentReviews.DecideAsync(query, cancellationToken);
                 break;
             case { CallbackQuery: { } query }:
                 await joining.DecideAsync(query, cancellationToken);
@@ -93,6 +98,9 @@ public sealed class TelegramUpdateHandler(
                 break;
             case "requests":
                 await joining.ShowRequestsAsync(userId, cancellationToken);
+                break;
+            case "payments":
+                await paymentReviews.ShowWaitingAsync(userId, cancellationToken);
                 break;
             case null when await joining.TryAcceptNameAsync(userId, text, cancellationToken):
                 break;

@@ -70,6 +70,7 @@ public static class DependencyInjection
             .AddSingleton<PublishedMessages>()
             .AddScoped<OutboxDispatcher>()
             .AddScoped<BalanceService>()
+            .AddScoped<PaymentReviewService>()
             .AddScoped<TelegramUpdateHandler>();
 
     public static IServiceCollection AddOutboxQueue(this IServiceCollection services, string connectionString)

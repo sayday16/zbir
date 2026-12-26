@@ -61,14 +61,67 @@ public sealed class PaymentService(ZbirDbContext dbContext, TimeProvider timePro
         ];
     }
 
+    public async Task<PaymentReview?> FindReviewAsync(
+        Guid transactionId,
+        CancellationToken cancellationToken = default)
+    {
+        var transaction = await dbContext.BankTransactions.AsNoTracking()
+            .SingleOrDefaultAsync(transaction => transaction.Id == transactionId, cancellationToken);
+
+        if (transaction is null)
+        {
+            return null;
+        }
+
+        var group = await dbContext.Groups.AsNoTracking()
+            .SingleAsync(group => group.Id == transaction.GroupId, cancellationToken);
+        var ownerId = await dbContext.JarConnections
+            .Where(connection => connection.GroupId == group.Id)
+            .Select(connection => (Guid?)connection.OwnerId)
+            .SingleOrDefaultAsync(cancellationToken);
+        var members = await dbContext.Members.AsNoTracking()
+            .Where(member => member.GroupId == group.Id)
+            .ToDictionaryAsync(member => member.Id, cancellationToken);
+        var aliases = await dbContext.PayerAliases.AsNoTracking()
+            .Where(alias => alias.GroupId == group.Id)
+            .ToListAsync(cancellationToken);
+        var history = await dbContext.LedgerEntries.AsNoTracking()
+            .Where(entry => entry.GroupId == group.Id && entry.BankTransactionId == transactionId)
+            .ToListAsync(cancellationToken);
+        var match = new PayerMatcher(members.Values, aliases, ownerId, group.CreditsFullNameMatch)
+            .Match(PayerSignature.Normalize(transaction.Description));
+
+        return new PaymentReview(
+            group,
+            transaction,
+            [.. members.Values],
+            [.. match.SuggestedMemberIds.Select(id => members[id])],
+            history,
+            aliases.Any(alias => alias.BankTransactionId == transactionId));
+    }
+
     public async Task AssignAsync(
         Guid transactionId,
         IReadOnlyCollection<RequestedShare> requestedShares,
         bool remembersPayer,
+        CancellationToken cancellationToken = default) =>
+        await TryAssignAsync(transactionId, requestedShares, remembersPayer, expectedVersion: null, cancellationToken);
+
+    public async Task<bool> TryAssignAsync(
+        Guid transactionId,
+        IReadOnlyCollection<RequestedShare> requestedShares,
+        bool remembersPayer,
+        string? expectedVersion,
         CancellationToken cancellationToken = default)
     {
         await using var databaseTransaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         var (transaction, history) = await LockTransactionAsync(transactionId, cancellationToken);
+
+        if (IsChanged(transaction, history, expectedVersion))
+        {
+            return false;
+        }
+
         var members = (await dbContext.GetMembersAsync(
                 transaction.GroupId,
                 [.. requestedShares.Select(share => share.MemberId)],
@@ -87,23 +140,39 @@ public sealed class PaymentService(ZbirDbContext dbContext, TimeProvider timePro
         if (remembersPayer
             && shares is [var onlyShare]
             && PayerSignature.Normalize(transaction.Description) is { } signature
-            && !PayerSignature.IsOwnerCard(signature))
+            && PayerSignature.CanBeRemembered(signature))
         {
             dbContext.PayerAliases.Add(PayerAlias.Create(onlyShare.Member, signature, transaction.Id, now));
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await databaseTransaction.CommitAsync(cancellationToken);
+
+        return true;
     }
 
-    public async Task IgnoreAsync(Guid transactionId, CancellationToken cancellationToken = default)
+    public async Task IgnoreAsync(Guid transactionId, CancellationToken cancellationToken = default) =>
+        await TryIgnoreAsync(transactionId, expectedVersion: null, cancellationToken);
+
+    public async Task<bool> TryIgnoreAsync(
+        Guid transactionId,
+        string? expectedVersion,
+        CancellationToken cancellationToken = default)
     {
         await using var databaseTransaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         var (transaction, history) = await LockTransactionAsync(transactionId, cancellationToken);
+
+        if (IsChanged(transaction, history, expectedVersion))
+        {
+            return false;
+        }
+
         dbContext.LedgerEntries.AddRange(transaction.Ignore(history, timeProvider.GetUtcNow()));
         await ForgetPayerAsync(transaction, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
         await databaseTransaction.CommitAsync(cancellationToken);
+
+        return true;
     }
 
     public async Task<Guid> AddCashAsync(
@@ -142,6 +211,12 @@ public sealed class PaymentService(ZbirDbContext dbContext, TimeProvider timePro
         await dbContext.SaveChangesAsync(cancellationToken);
         await databaseTransaction.CommitAsync(cancellationToken);
     }
+
+    private static bool IsChanged(
+        BankTransaction transaction,
+        List<LedgerEntry> history,
+        string? expectedVersion) =>
+        expectedVersion is not null && PaymentReview.GetVersion(transaction, history) != expectedVersion;
 
     private static long GetWholeAmount(
         BankTransaction transaction,

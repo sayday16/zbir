@@ -18,12 +18,17 @@ public sealed class BotSender(ITelegramBotClient bot, BotProfile profile, ILogge
     public Task<bool> TryAnswerAsync(CallbackQuery query, string text, CancellationToken cancellationToken) =>
         TryAsync(() => bot.AnswerCallbackQuery(query.Id, text, cancellationToken: cancellationToken));
 
-    public Task<bool> TryReplaceAsync(CallbackQuery query, string text, CancellationToken cancellationToken) =>
+    public Task<bool> TryReplaceAsync(
+        CallbackQuery query,
+        string text,
+        CancellationToken cancellationToken,
+        InlineKeyboardMarkup? buttons = null) =>
         query.Message is { } message
             ? TryAsync(() => bot.EditMessageText(
                 message.Chat.Id,
                 message.Id,
                 text,
+                replyMarkup: buttons,
                 cancellationToken: cancellationToken))
             : Task.FromResult(false);
 

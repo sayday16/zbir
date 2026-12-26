@@ -5,6 +5,7 @@ using Telegram.Bot.Exceptions;
 using Telegram.Bot.Requests;
 using Telegram.Bot.Requests.Abstractions;
 using Telegram.Bot.Types;
+using Telegram.Bot.Types.ReplyMarkups;
 
 namespace Zbir.Infrastructure.Tests.Telegram;
 
@@ -48,6 +49,23 @@ internal sealed class FakeBot : ITelegramBotClient
     public IExceptionParser ExceptionsParser { get; set; } = new DefaultExceptionParser();
 
     public IReadOnlyList<SendMessageRequest> Messages => [.. _requests.OfType<SendMessageRequest>()];
+
+    public IReadOnlyList<EditMessageTextRequest> Edits => [.. _requests.OfType<EditMessageTextRequest>()];
+
+    public IReadOnlyList<string?> Answers =>
+        [.. _requests.OfType<AnswerCallbackQueryRequest>().Select(answer => answer.Text)];
+
+    public IReadOnlyList<InlineKeyboardMarkup> Keyboards =>
+    [
+        .. _requests
+            .Select(request => request switch
+            {
+                SendMessageRequest message => message.ReplyMarkup as InlineKeyboardMarkup,
+                EditMessageTextRequest edit => edit.ReplyMarkup,
+                _ => null
+            })
+            .OfType<InlineKeyboardMarkup>()
+    ];
 
     public IReadOnlyList<GetUpdatesRequest> UpdateRequests => [.. _requests.OfType<GetUpdatesRequest>()];
 

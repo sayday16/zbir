@@ -99,14 +99,13 @@ internal sealed class TelegramScenario(PostgresFixture postgres) : IAsyncDisposa
         {
             Id = "query",
             From = CreateUser(userId),
-            Data = button.CallbackData
+            Data = button.CallbackData,
+            Message = new Message { Id = 1, Chat = new Chat { Id = userId, Type = ChatType.Private } }
         }
     });
 
     public InlineKeyboardButton FindButton(string text) =>
-        Bot.Messages
-            .Select(message => message.ReplyMarkup)
-            .OfType<InlineKeyboardMarkup>()
+        Bot.Keyboards
             .SelectMany(markup => markup.InlineKeyboard.SelectMany(row => row))
             .Last(button => button.Text == text);
 
@@ -121,6 +120,16 @@ internal sealed class TelegramScenario(PostgresFixture postgres) : IAsyncDisposa
         await using var scope = Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<TelegramUpdateHandler>()
             .HandleAsync(update, CancellationToken.None);
+        await SendOutboxAsync();
+    }
+
+    public async Task ImportPaymentsAsync()
+    {
+        await using (var scope = Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<StatementImporter>().ImportAsync(Group.Id);
+        }
+
         await SendOutboxAsync();
     }
 
