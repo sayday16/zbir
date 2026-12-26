@@ -11,5 +11,5 @@ public sealed class RemindersJob(
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
 
     protected override Task RunOnceAsync(IServiceProvider services, CancellationToken cancellationToken) =>
-        services.GetRequiredService<ReminderService>().SendDueAsync(cancellationToken);
+        services.GetRequiredService<ReminderService>().QueueDueAsync(cancellationToken);
 }

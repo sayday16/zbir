@@ -61,7 +61,10 @@ public static class DependencyInjection
             .AddScoped<GroupChatService>()
             .AddScoped<JoinService>()
             .AddScoped<PollService>()
+            .AddScoped<ReminderConditions>()
             .AddScoped<ReminderService>()
+            .AddScoped<ReminderReportService>()
+            .AddScoped<OutboxSender>()
             .AddScoped<BalanceService>()
             .AddScoped<TelegramUpdateHandler>();
 

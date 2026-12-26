@@ -46,9 +46,9 @@ public class ReminderScheduleTests
     {
         var round = ReminderRound.Create(Guid.NewGuid(), new DateOnly(2026, 1, 20));
         var reminder = Reminder.Start(round, Guid.NewGuid(), 2000, Kyiv("2026-01-20T13:00"));
-        reminder.ConfirmSent();
+        reminder.Finish(ReminderStatus.Sent);
 
-        Assert.Throws<InvalidOperationException>(reminder.Reject);
+        Assert.Throws<InvalidOperationException>(() => reminder.Finish(ReminderStatus.Rejected));
     }
 
     private static DateTimeOffset Kyiv(string localTime) =>

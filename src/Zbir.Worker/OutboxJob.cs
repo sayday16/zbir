@@ -1,0 +1,18 @@
+using Zbir.Infrastructure.Telegram;
+
+namespace Zbir.Worker;
+
+public sealed class OutboxJob(
+    IServiceScopeFactory scopeFactory,
+    TimeProvider timeProvider,
+    ILogger<OutboxJob> logger)
+    : RepeatingJob(scopeFactory, timeProvider, logger, Interval)
+{
+    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
+
+    protected override async Task RunOnceAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        await services.GetRequiredService<OutboxSender>().SendDueAsync(cancellationToken);
+        await services.GetRequiredService<ReminderReportService>().CompleteRoundsAsync(cancellationToken);
+    }
+}

@@ -45,8 +45,9 @@ flowchart LR
 - **HTTP logging is off for monobank**, because request addresses contain jar ids.
 - **The bot reads updates with long polling.** It needs no public address. An update is confirmed after it is handled, and it is retried while the database is unavailable.
 - **A poll is reserved in the database before it is sent.** If the result of sending is unknown, the bot does not repeat it and asks the organizer. A poll that was certainly not delivered is sent again.
-- **A reminder is saved before it is sent.** The database allows one reminder per member a day. If the result of sending is unknown, for example after a crash, the reminder is not repeated: a lost reminder is better than a duplicate. A reminder that was certainly not delivered is sent later.
-- **Reminders use a fresh statement.** The worker imports payments first. If the import fails, nobody is reminded by old data and the worker tries again in five minutes, until 21:00 Kyiv time.
+- **Important messages go through an outbox in PostgreSQL.** A message is saved in the same transaction as the change that caused it, and a separate job sends it. So a lost connection or a restart does not lose it. Replies to commands and buttons are sent at once, because the person can simply ask again. The poll keeps its own record.
+- **An unknown result is never repeated.** A message is marked as being sent before the call to Telegram. If the answer is lost or the process stops, it stays unconfirmed: a lost reminder is better than a duplicate. Only a message that was certainly not delivered is sent again.
+- **Reminders use a fresh statement.** Payments must be imported within the last two minutes before every attempt, otherwise the worker imports them first. If the import fails, nobody is reminded by old data and the worker tries again in five minutes, until 21:00 Kyiv time.
 - **Telegram accounts are linked with approval.** A player enters a full name and the organizer confirms it, so nobody can claim another person's debt.
 - **The Mini App user is taken from a verified signature.** The server checks the Telegram `initData` signature on every request and never trusts a user id from the client. A signature is accepted for 24 hours.
 - **A game of another group looks like a missing one.** Every request first finds the caller among the members of the group that owns the game.
@@ -85,9 +86,28 @@ flowchart LR
 
 - Reminders are off until the organizer sets a day and a time. They go to private chats, so nobody sees the debts of others.
 - While the group has payments waiting for review, the bot asks the organizer to resolve them, once a day, and reminds nobody.
-- When all reminders are sent, the organizer gets the debtors that the bot cannot write to.
+- The database allows one reminder per member a day and one outbox message per reminder.
+- Before a repeated attempt the bot checks the payments and the debt again. If the debt is paid or reminders are turned off, the reminder is cancelled.
+- When all reminders are finished, the organizer gets one list: who was not reminded and for whom the result is unknown.
 - A round that could not finish by 21:00 is skipped until the next week.
 - A group without a jar needs no statement, because its payments are recorded by hand.
+
+## Outbox rules
+
+- A message that was certainly not delivered is sent again after 1, 5 and 15 minutes, then every 30 minutes. If Telegram asks to wait longer, all messages wait.
+- Reminders and requests to review payments stop at 21:00 Kyiv time, other messages stop after 24 hours.
+- If the person blocked the bot, the message is not repeated.
+- Messages stay in the `OutboxMessages` table with the status and the reason. The worker also writes failures to its log.
+
+| Status | Meaning |
+| --- | --- |
+| 1 | Waiting |
+| 2 | Being sent |
+| 3 | Sent |
+| 4 | Unconfirmed, not repeated |
+| 5 | Rejected by Telegram, for example the bot is blocked |
+| 6 | Expired |
+| 7 | Cancelled |
 
 ## Run
 

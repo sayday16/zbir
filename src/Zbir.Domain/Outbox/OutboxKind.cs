@@ -1,0 +1,11 @@
+namespace Zbir.Domain.Outbox;
+
+public enum OutboxKind
+{
+    Reminder = 1,
+    ReviewRequest = 2,
+    ReminderReport = 3,
+    PollCheck = 4,
+    JoinRequest = 5,
+    JoinResult = 6
+}

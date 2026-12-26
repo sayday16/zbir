@@ -9,6 +9,7 @@ using Telegram.Bot.Types.Enums;
 using Telegram.Bot.Types.ReplyMarkups;
 using Zbir.Domain;
 using Zbir.Domain.Groups;
+using Zbir.Domain.Outbox;
 using Zbir.Domain.Polls;
 using Zbir.Infrastructure.Payments;
 using Zbir.Infrastructure.Persistence;
@@ -117,12 +118,31 @@ internal sealed class TelegramScenario(PostgresFixture postgres) : IAsyncDisposa
         await using var scope = Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<TelegramUpdateHandler>()
             .HandleAsync(update, CancellationToken.None);
+        await SendOutboxAsync();
     }
+
+    public async Task SendOutboxAsync()
+    {
+        for (var round = 0; round < 2; round++)
+        {
+            await using var scope = Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<OutboxSender>().SendDueAsync(CancellationToken.None);
+            await scope.ServiceProvider.GetRequiredService<ReminderReportService>()
+                .CompleteRoundsAsync(CancellationToken.None);
+        }
+    }
+
+    public Task<List<OutboxMessage>> LoadOutboxAsync() => QueryAsync(
+        dbContext => dbContext.OutboxMessages.AsNoTracking()
+            .Where(message => message.GroupId == Group.Id)
+            .OrderBy(message => message.Id)
+            .ToListAsync());
 
     public async Task SendDuePollsAsync()
     {
         await using var scope = Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<PollService>().SendDueAsync(CancellationToken.None);
+        await SendOutboxAsync();
     }
 
     public Task<Member?> FindMemberAsync(long telegramUserId) =>
@@ -145,6 +165,10 @@ internal sealed class TelegramScenario(PostgresFixture postgres) : IAsyncDisposa
 
     public async ValueTask DisposeAsync()
     {
+        await QueryAsync(dbContext => dbContext.OutboxMessages
+            .Where(message => message.GroupId == Group.Id)
+            .ExecuteDeleteAsync());
+
         if (_services is not null)
         {
             await _services.DisposeAsync();

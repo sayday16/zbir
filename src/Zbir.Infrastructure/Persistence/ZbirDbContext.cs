@@ -3,6 +3,7 @@ using Zbir.Domain.Games;
 using Zbir.Domain.Groups;
 using Zbir.Domain.Joining;
 using Zbir.Domain.Ledger;
+using Zbir.Domain.Outbox;
 using Zbir.Domain.Payments;
 using Zbir.Domain.Polls;
 using Zbir.Domain.Recording;
@@ -45,6 +46,8 @@ public sealed class ZbirDbContext(DbContextOptions<ZbirDbContext> options) : DbC
     public DbSet<ReminderRound> ReminderRounds => Set<ReminderRound>();
 
     public DbSet<Reminder> Reminders => Set<Reminder>();
+
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ZbirDbContext).Assembly);

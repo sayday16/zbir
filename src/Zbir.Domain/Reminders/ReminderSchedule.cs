@@ -38,6 +38,8 @@ public sealed class ReminderSchedule
         ActiveFrom = activeFrom.ToUniversalTime();
     }
 
+    public static DateTimeOffset GetEnd(DateOnly date) => KyivTime.FromLocal(date.ToDateTime(EndTime));
+
     public DateOnly? FindDueDate(DateTimeOffset now)
     {
         var localNow = KyivTime.ToLocal(now);
