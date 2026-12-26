@@ -64,13 +64,17 @@ jobs:
         run: docker compose logs
 
   server:
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Prepare server settings
         run: |
           sed \
+            -e "s/^ZBIR_VERSION=.*/ZBIR_VERSION=test/" \
             -e "s/^SITE_DOMAIN=.*/SITE_DOMAIN=localhost/" \
             -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" \
             -e "s/^RABBITMQ_PASSWORD=.*/RABBITMQ_PASSWORD=$(openssl rand -hex 16)/" \
@@ -84,7 +88,11 @@ jobs:
         run: |
           docker compose config --format json \
             | jq -e '[.services | to_entries[] | select(.value.ports) | .key] == ["caddy"]'
-      - run: docker compose up -d --build caddy
+      - name: Build images
+        run: |
+          docker build --target api --tag ghcr.io/sayday16/zbir-api:test .
+          docker build --target worker --tag ghcr.io/sayday16/zbir-worker:test .
+      - run: docker compose up -d caddy
       - name: Check HTTPS
         run: |
           curl --insecure --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors https://localhost/health
@@ -93,3 +101,62 @@ jobs:
         run: test "$(curl --silent --output /dev/null --write-out '%{redirect_url}' http://localhost/health)" = "https://localhost/health"
       - if: failure()
         run: docker compose logs
+      - run: docker compose down --volumes
+      - name: Check update and rollback
+        run: tests/deploy-test.sh ghcr.io/sayday16/zbir-api:test ghcr.io/sayday16/zbir-worker:test
+
+  publish:
+    if: github.event_name == 'push'
+    needs: [test, web, compose, server]
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: x64
+          - runner: ubuntu-24.04-arm
+            platform: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      TAG: ${{ github.sha }}-${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sign in to the registry
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: echo "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Build and push
+        run: |
+          for target in api worker; do
+            docker build \
+              --target "$target" \
+              --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+              --tag "$IMAGE-$target:$TAG" .
+            docker push "$IMAGE-$target:$TAG"
+          done
+
+  publish-version:
+    needs: publish
+    permissions:
+      packages: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      VERSION: ${{ github.sha }}
+    steps:
+      - name: Sign in to the registry
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: echo "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Join x64 and Arm images
+        run: |
+          for target in api worker; do
+            docker buildx imagetools create \
+              --tag "$IMAGE-$target:$VERSION" \
+              "$IMAGE-$target:$VERSION-x64" "$IMAGE-$target:$VERSION-arm64"
+          done
