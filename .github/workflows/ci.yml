@@ -92,6 +92,8 @@ jobs:
         run: |
           docker build --target api --tag ghcr.io/sayday16/zbir-api:test .
           docker build --target worker --tag ghcr.io/sayday16/zbir-worker:test .
+      - name: Show who uses the public ports
+        run: sudo ss -Htanup "( sport = :80 or sport = :443 )"
       - run: docker compose up -d caddy
       - name: Check HTTPS
         run: |
@@ -100,7 +102,9 @@ jobs:
       - name: Check redirect to HTTPS
         run: test "$(curl --silent --output /dev/null --write-out '%{redirect_url}' http://localhost/health)" = "https://localhost/health"
       - if: failure()
-        run: docker compose logs
+        run: |
+          sudo ss -Htanup "( sport = :80 or sport = :443 )"
+          docker compose logs
       - run: docker compose down --volumes
       - name: Check update and rollback
         run: tests/deploy-test.sh ghcr.io/sayday16/zbir-api:test ghcr.io/sayday16/zbir-worker:test
