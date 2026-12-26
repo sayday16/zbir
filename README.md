@@ -66,6 +66,7 @@ flowchart LR
 - **The app talks to Telegram without its script.** A small bridge replaces `telegram-web-app.js`, so the app does not load anything from another site and opens from the cache.
 - **A server runs only images that passed CI.** A version is a commit, so the running code and its Compose files always match.
 - **A restored database never repeats messages.** Everything unfinished in the copy is treated as possibly sent, because a lost reminder is better than a duplicate.
+- **Outages are reported past the worker.** A stopped worker cannot send a message about itself, so a script on the server does it.
 - **On a server only Caddy is public.** It gets and renews the HTTPS certificate itself. PostgreSQL, RabbitMQ and the API are reachable only inside the Docker network.
 
 ## Match rules
@@ -322,6 +323,42 @@ docker compose run --rm worker payments group-add "Futsal"
 
 If the images are not published yet, `update` changes nothing. `rollback` keeps the data and refuses to run when the versions have different migrations, because the old code may not work with the new tables.
 
+### Launch a group
+
+1. Stop the worker on your computer before the server starts with the same monobank token, because the bank allows one request a minute. Check that every player agrees that the group sees their statistics.
+
+2. Create the group and yourself as a member, then find the jar. Every command prints an id for the next ones:
+
+   ```bash
+   docker compose run --rm worker payments group-add "Futsal"
+   docker compose run --rm worker payments member-add <groupId> "Андрій Тестовий"
+   docker compose run --rm worker monobank jars
+   docker compose run --rm worker payments jar-connect <groupId> <jarId> <memberId> 2027-01-04
+   ```
+
+   Use your full name, so that your join request in Telegram is linked to this member. Everybody starts with a zero balance, and payments are counted from the given date.
+
+3. Set the weekly poll and the game, then get a one-time code:
+
+   ```bash
+   docker compose run --rm worker telegram schedule <groupId> Sunday 15:00 Monday 20:00
+   docker compose run --rm worker telegram code <groupId>
+   ```
+
+   If the time of the poll has already passed this week and the game has not started, the poll is posted right after the group is connected.
+
+4. Add the bot to the group chat and send the printed `/connect` message there. Whoever sends it becomes the organizer. Press Start in a private chat with the bot and join like every other player.
+
+5. Turn on reminders about debts, after the players know about them:
+
+   ```bash
+   docker compose run --rm worker telegram reminders <groupId> Tuesday 13:00
+   ```
+
+6. Turn on nightly backups and messages about outages, as described below.
+
+### Backups
+
 Turn on a backup every night, at 01:30 by the server clock:
 
 ```bash
@@ -342,6 +379,30 @@ The copies contain names, debts and Telegram ids, so keep them private. Download
 ```bash
 scp "<user>@<your domain>:zbir/backups/*.dump" .
 ```
+
+### Outage messages
+
+Turn on a check every 5 minutes. The organizer of the group with the jar gets a test message at once:
+
+```bash
+./watch.sh schedule
+```
+
+The worker is healthy when it has received an answer from Telegram and looked through the outbox within the last 5 minutes. After two bad checks in a row the organizer gets one message, and one more when everything works again. Usually this takes 5 to 15 minutes. The message goes past the worker, straight from the server to Telegram.
+
+It cannot report that the whole server is off, that the server has no internet, or that the bot token is wrong. The result of the last check is in `watch.log`, and `docker compose ps` shows the state of the worker. Run `schedule` again if the organizer changes.
+
+### Check the monobank webhook
+
+Payments are imported every five minutes. The bank can also report operations at once, but its documentation does not say whether this works for jars. This check changes nothing in the database:
+
+```bash
+docker compose run --rm --name webhook-check worker monobank webhook-check <jarId>
+```
+
+Wait until the command asks for a top-up, then ask somebody to send any amount to the jar. The command prints `The jar` with the amount if the bank reports it. For your other accounts it prints only `Another account`. Press Ctrl+C to finish: the webhook is removed, which takes up to a minute. If a webhook of another service is already set, the command refuses to replace it.
+
+### Domain
 
 Keep the same domain: actions saved on phones without internet belong to it.
 
