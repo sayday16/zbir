@@ -1,3 +1,4 @@
+using Zbir.Infrastructure.Messaging;
 using Zbir.Infrastructure.Telegram;
 
 namespace Zbir.Worker;
@@ -12,7 +13,7 @@ public sealed class OutboxJob(
 
     protected override async Task RunOnceAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
-        await services.GetRequiredService<OutboxSender>().SendDueAsync(cancellationToken);
+        await services.GetRequiredService<OutboxDispatcher>().DispatchAsync(cancellationToken);
         await services.GetRequiredService<ReminderReportService>().CompleteRoundsAsync(cancellationToken);
     }
 }

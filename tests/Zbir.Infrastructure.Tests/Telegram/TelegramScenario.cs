@@ -11,6 +11,7 @@ using Zbir.Domain;
 using Zbir.Domain.Groups;
 using Zbir.Domain.Outbox;
 using Zbir.Domain.Polls;
+using Zbir.Infrastructure.Messaging;
 using Zbir.Infrastructure.Payments;
 using Zbir.Infrastructure.Persistence;
 using Zbir.Infrastructure.Telegram;
@@ -36,6 +37,8 @@ internal sealed class TelegramScenario(PostgresFixture postgres) : IAsyncDisposa
     public FakeBot Bot { get; } = new();
 
     public FakeStatementSource Statement { get; } = new();
+
+    public RabbitMqFixture? RabbitMq { get; init; }
 
     public bool ImportsPayments { get; init; } = true;
 
@@ -126,7 +129,14 @@ internal sealed class TelegramScenario(PostgresFixture postgres) : IAsyncDisposa
         for (var round = 0; round < 2; round++)
         {
             await using var scope = Services.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<OutboxSender>().SendDueAsync(CancellationToken.None);
+            await scope.ServiceProvider.GetRequiredService<OutboxDispatcher>()
+                .DispatchAsync(CancellationToken.None);
+
+            if (Services.GetService<OutboxQueueRunner>() is { } runner)
+            {
+                await runner.WaitUntilHandledAsync();
+            }
+
             await scope.ServiceProvider.GetRequiredService<ReminderReportService>()
                 .CompleteRoundsAsync(CancellationToken.None);
         }
@@ -165,14 +175,14 @@ internal sealed class TelegramScenario(PostgresFixture postgres) : IAsyncDisposa
 
     public async ValueTask DisposeAsync()
     {
-        await QueryAsync(dbContext => dbContext.OutboxMessages
-            .Where(message => message.GroupId == Group.Id)
-            .ExecuteDeleteAsync());
-
         if (_services is not null)
         {
             await _services.DisposeAsync();
         }
+
+        await QueryAsync(dbContext => dbContext.OutboxMessages
+            .Where(message => message.GroupId == Group.Id)
+            .ExecuteDeleteAsync());
     }
 
     public static User CreateUser(long id) => new() { Id = id, FirstName = "Test" };
@@ -199,6 +209,19 @@ internal sealed class TelegramScenario(PostgresFixture postgres) : IAsyncDisposa
             services.AddSingleton<IStatementSource>(Statement).AddScoped<StatementImporter>();
         }
 
-        return services.BuildServiceProvider(validateScopes: true);
+        if (RabbitMq is null)
+        {
+            return services.BuildServiceProvider(validateScopes: true);
+        }
+
+        services
+            .AddSingleton(provider => new OutboxQueueRunner(
+                RabbitMq.CreateQueue(RabbitMqFixture.NewQueueName()),
+                provider.GetRequiredService<IServiceScopeFactory>()))
+            .AddSingleton<IOutboxQueue>(provider => provider.GetRequiredService<OutboxQueueRunner>());
+        var provider = services.BuildServiceProvider(validateScopes: true);
+        provider.GetRequiredService<OutboxQueueRunner>().Start();
+
+        return provider;
     }
 }

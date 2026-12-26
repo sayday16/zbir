@@ -6,6 +6,7 @@ using Telegram.Bot.Types.ReplyMarkups;
 using Zbir.Domain.Groups;
 using Zbir.Domain.Outbox;
 using Zbir.Domain.Reminders;
+using Zbir.Infrastructure.Messaging;
 using Zbir.Infrastructure.Payments;
 using Zbir.Infrastructure.Persistence;
 
@@ -26,18 +27,28 @@ public sealed class OutboxSender(
     {
         await CloseInterruptedAsync(cancellationToken);
 
-        while (await FindNextAsync(cancellationToken) is { } next)
+        while (await QueryDue().FirstOrDefaultAsync(cancellationToken) is { } next)
         {
-            if (await TryStartAsync(next, cancellationToken) is { } message)
-            {
-                await DeliverAsync(message, cancellationToken);
-            }
-
-            dbContext.ChangeTracker.Clear();
+            await SendAsync(next, cancellationToken);
         }
     }
 
-    private async Task CloseInterruptedAsync(CancellationToken cancellationToken)
+    public async Task SendAsync(Guid messageId, CancellationToken cancellationToken)
+    {
+        var message = await QueryDue().SingleOrDefaultAsync(message => message.Id == messageId, cancellationToken);
+
+        if (message is not null)
+        {
+            await SendAsync(message, cancellationToken);
+        }
+    }
+
+    public Task<List<DueMessage>> FindDueAsync(CancellationToken cancellationToken) =>
+        QueryDue()
+            .Select(message => new DueMessage(message.Id, message.NextAttemptAt))
+            .ToListAsync(cancellationToken);
+
+    public async Task CloseInterruptedAsync(CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
         var interruptedSince = now - OutboxMessage.SendingTimeout;
@@ -54,7 +65,7 @@ public sealed class OutboxSender(
         dbContext.ChangeTracker.Clear();
     }
 
-    private Task<OutboxMessage?> FindNextAsync(CancellationToken cancellationToken)
+    private IQueryable<OutboxMessage> QueryDue()
     {
         var now = timeProvider.GetUtcNow();
 
@@ -62,8 +73,17 @@ public sealed class OutboxSender(
             .Where(message => message.Status == OutboxStatus.Waiting && message.NextAttemptAt <= now)
             .OrderBy(message => message.Kind == OutboxKind.Reminder)
             .ThenBy(message => message.NextAttemptAt)
-            .ThenBy(message => message.Id)
-            .FirstOrDefaultAsync(cancellationToken);
+            .ThenBy(message => message.Id);
+    }
+
+    private async Task SendAsync(OutboxMessage next, CancellationToken cancellationToken)
+    {
+        if (await TryStartAsync(next, cancellationToken) is { } message)
+        {
+            await DeliverAsync(message, cancellationToken);
+        }
+
+        dbContext.ChangeTracker.Clear();
     }
 
     private async Task<OutboxMessage?> TryStartAsync(OutboxMessage next, CancellationToken cancellationToken)

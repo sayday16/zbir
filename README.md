@@ -15,6 +15,7 @@ flowchart LR
     Worker[Zbir.Worker] --> Infrastructure
     Infrastructure --> Domain[Zbir.Domain]
     Infrastructure --> Db[(PostgreSQL)]
+    Infrastructure --> Queue[RabbitMQ]
     Infrastructure --> Monobank[monobank API]
     Infrastructure --> Telegram[Telegram Bot API]
 ```
@@ -46,6 +47,9 @@ flowchart LR
 - **The bot reads updates with long polling.** It needs no public address. An update is confirmed after it is handled, and it is retried while the database is unavailable.
 - **A poll is reserved in the database before it is sent.** If the result of sending is unknown, the bot does not repeat it and asks the organizer. A poll that was certainly not delivered is sent again.
 - **Important messages go through an outbox in PostgreSQL.** A message is saved in the same transaction as the change that caused it, and a separate job sends it. So a lost connection or a restart does not lose it. Replies to commands and buttons are sent at once, because the person can simply ask again. The poll keeps its own record.
+- **RabbitMQ carries only message ids.** One job publishes the ids of due outbox messages, and another receives them and sends. The text, the status and the retry time stay in PostgreSQL. A group of 24 people does not need a queue: it was added on purpose, to learn it.
+- **The database protects from duplicates, not the queue.** RabbitMQ can deliver the same id twice. The second delivery finds that the message is already taken and does nothing.
+- **Messages do not depend on RabbitMQ.** If it is unavailable, the worker sends due messages straight from the database. It does the same with a message that stays in the queue for five minutes.
 - **An unknown result is never repeated.** A message is marked as being sent before the call to Telegram. If the answer is lost or the process stops, it stays unconfirmed: a lost reminder is better than a duplicate. Only a message that was certainly not delivered is sent again.
 - **Reminders use a fresh statement.** Payments must be imported within the last two minutes before every attempt, otherwise the worker imports them first. If the import fails, nobody is reminded by old data and the worker tries again in five minutes, until 21:00 Kyiv time.
 - **Telegram accounts are linked with approval.** A player enters a full name and the organizer confirms it, so nobody can claim another person's debt.
@@ -113,7 +117,7 @@ flowchart LR
 
 Requirements: Docker with Compose.
 
-1. Copy `.env.example` to `.env` and set your own `POSTGRES_PASSWORD`.
+1. Copy `.env.example` to `.env` and set your own `POSTGRES_PASSWORD` and `RABBITMQ_PASSWORD`. Use only letters and digits in the RabbitMQ password, because it is a part of an address.
 2. Start everything:
 
    ```bash
@@ -123,6 +127,8 @@ Requirements: Docker with Compose.
 3. Open <http://localhost:8080/health>. The expected response is `Healthy`.
 
 PostgreSQL is available on `localhost:5434`. The password is applied when the database volume is first created.
+
+RabbitMQ is available on `localhost:5672`, and its page is on <http://localhost:15672> with the user `zbir`. Its password is also applied only when its volume is first created.
 
 ## Read a monobank jar
 
@@ -216,6 +222,13 @@ Requirements: everything from [Manage payments](#manage-payments) and a bot crea
 
    ```bash
    dotnet run --project src/Zbir.Worker -- telegram reminders <groupId> Tuesday 13:00
+   ```
+
+7. Optional: send messages through RabbitMQ. Start it, save its address with your `RABBITMQ_PASSWORD` and restart the worker. Without the address the worker sends messages straight from the database:
+
+   ```powershell
+   docker compose up -d --wait rabbitmq
+   dotnet user-secrets set "ConnectionStrings:RabbitMq" ("amqp://zbir:" + [Net.NetworkCredential]::new('', (Read-Host 'RabbitMQ password' -AsSecureString)).Password + "@localhost:5672") --project src/Zbir.Worker | Out-Null
    ```
 
 | Command | Where | Result |

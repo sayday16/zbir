@@ -18,6 +18,24 @@ services:
       timeout: 3s
       retries: 30
 
+  rabbitmq:
+    image: rabbitmq:4.4.2-management-alpine
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: zbir
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Copy .env.example to .env and set RABBITMQ_PASSWORD}
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+    restart: unless-stopped
+
   migrate:
     image: zbir-api
     build:
@@ -51,6 +69,7 @@ services:
       target: worker
     environment:
       <<: *database
+      ConnectionStrings__RabbitMq: amqp://zbir:${RABBITMQ_PASSWORD:?Copy .env.example to .env and set RABBITMQ_PASSWORD}@rabbitmq:5672
       Telegram__Token: ${TELEGRAM_TOKEN:-}
       Monobank__Token: ${MONOBANK_TOKEN:-}
       MiniApp__Url: ${MINI_APP_URL:-}
@@ -58,6 +77,9 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      rabbitmq:
+        condition: service_started
 
 volumes:
   postgres-data:
+  rabbitmq-data:
