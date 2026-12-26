@@ -2,7 +2,7 @@
 
 Zbir helps a futsal group collect money for games and keep match statistics. Players use it through a Telegram bot and a Telegram Mini App that records matches live.
 
-The project is in progress. It has the skeleton (the solution, the database, containers and CI), a read-only monobank client, the domain model with its tables, payments (game charges, statement import and payer matching), a Telegram bot that registers players, posts the weekly poll, shows debts and reminds about them, and the Mini App for teams, attendance and live match recording. Payments are managed with worker commands for now.
+The project is in progress. It has the skeleton (the solution, the database, containers and CI), a read-only monobank client, the domain model with its tables, payments (game charges, statement import and payer matching), a Telegram bot that registers players, posts the weekly poll, shows debts and reminds about them, and the Mini App for teams, attendance and live match recording. Unclear payments are reviewed with buttons in the bot, the rest is managed with worker commands.
 
 ## Architecture
 
@@ -39,6 +39,7 @@ flowchart LR
 - **A bank operation is counted once.** Its bank id is unique, imports of one group run one at a time, and a deferred PostgreSQL trigger rejects credits above the received amount.
 - **An import is saved as a whole.** The statement is read first and stored in one transaction, so a crash leaves nothing half-imported. Every import re-reads the last three days, and known operations are skipped.
 - **An unclear payment is never guessed.** It is credited only when exactly one member fits. Otherwise it waits for the organizer.
+- **A payment button works only for the state it was drawn from.** Its data contains a version of the payment, and the version is compared again under the group lock. So a second press or an old copy of a card cannot credit or move the money.
 - **Cash is not a statement source.** `IStatementSource` covers sources that can be read again, such as monobank. Cash goes straight to the ledger, because it has no bank id.
 - **Database tests run on real PostgreSQL** through Testcontainers, not on an in-memory substitute.
 - **The monobank client waits instead of failing on the rate limit.** The documented limit is one request per 60 seconds, so all requests in a process share one gate. The limit is not stored: after a restart the bank may answer 429, and the client handles it.
@@ -80,6 +81,9 @@ flowchart LR
 - A payment goes to the balance at once. A game is charged only when attendance is confirmed, 20 UAH by default. If a game is cancelled, the money stays for the next one.
 - Debt and prepayment carry over, because a balance is the sum of all entries.
 - A payer is matched by a signature confirmed earlier or by the same full name, in Cyrillic or Latin and in any word order. Similar names are only suggested.
+- The organizer gets a private card for every new unclear payment, with similar members, the full list and "Не за футзал" to skip it. `/payments` shows the waiting ones again. Only the organizer can press these buttons.
+- After choosing a member the organizer decides whether to remember the signature or credit the payment only this time.
+- A resolved card has the "Змінити" button. It moves the payment with a reversal. A payment is split only with the worker command.
 - A group can turn full name matching off. Then the organizer confirms the first payment of every signature.
 - A signature confirmed for two members always goes to the organizer.
 - A top-up from the jar owner's own card (`З Чорної картки`) is credited to the owner.
@@ -235,6 +239,7 @@ Requirements: everything from [Manage payments](#manage-payments) and a bot crea
 | --- | --- | --- |
 | `/balance` | Private chat | Debt and the time of the last payment import |
 | `/requests` | Private chat, organizer | Players waiting for approval |
+| `/payments` | Private chat, organizer | Payments waiting for review, up to 10 cards at once |
 | `/join` | Group chat | The join button for new players |
 | `/poll` | Group chat, organizer | The poll for the next game now |
 
