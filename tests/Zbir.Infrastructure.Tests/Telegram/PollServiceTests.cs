@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Telegram.Bot.Exceptions;
 using Zbir.Domain.Games;
 using Zbir.Domain.Polls;
+using Zbir.Infrastructure.Telegram;
 
 namespace Zbir.Infrastructure.Tests.Telegram;
 
@@ -97,6 +99,32 @@ public sealed class PollServiceTests(PostgresFixture postgres) : IClassFixture<P
         Assert.Equal(GamePollStatus.Unconfirmed, (await LoadPollAsync())?.Status);
     }
 
+    [Fact]
+    public async Task Restored_BackupWithoutPoll_AsksOrganizerInsteadOfRepeating()
+    {
+        await StartAsync();
+        await AssumeEverythingSentAsync();
+        await AssumeEverythingSentAsync();
+
+        await _scenario.SendDuePollsAsync();
+        Assert.Empty(_scenario.Polls);
+        Assert.Contains("/poll", _scenario.Bot.LastMessageTo(_scenario.OrganizerId).Text);
+
+        await _scenario.WriteToGroupAsync(_scenario.OrganizerId, "/poll");
+        Assert.Single(_scenario.Polls);
+    }
+
+    [Fact]
+    public async Task Restored_BackupWithPoll_KeepsIt()
+    {
+        await StartAsync();
+        await _scenario.SendDuePollsAsync();
+
+        await AssumeEverythingSentAsync();
+
+        Assert.Equal(GamePollStatus.Sent, (await LoadPollAsync())?.Status);
+    }
+
     [Theory]
     [MemberData(nameof(CertainFailures))]
     public async Task SendDue_CertainlyNotDelivered_TriesAgain(Exception failure)
@@ -168,6 +196,13 @@ public sealed class PollServiceTests(PostgresFixture postgres) : IClassFixture<P
     {
         await _scenario.ConnectAsync();
         await _scenario.AddScheduleAsync();
+    }
+
+    private async Task AssumeEverythingSentAsync()
+    {
+        await using var scope = _scenario.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<RestoredDataService>()
+            .AssumeEverythingSentAsync(CancellationToken.None);
     }
 
     private Task<Game> LoadGameAsync() => _scenario.QueryAsync(

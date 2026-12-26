@@ -31,17 +31,25 @@ public sealed class PollService(
     {
         await ReportStuckAsync(cancellationToken);
 
-        var now = timeProvider.GetUtcNow();
-        var schedules = await dbContext.PollSchedules.AsNoTracking()
-            .Where(schedule => dbContext.Groups.Any(
-                group => group.Id == schedule.GroupId && group.TelegramChatId != null))
-            .ToListAsync(cancellationToken);
-
-        foreach (var schedule in schedules)
+        foreach (var (groupId, gameStartsAt) in await FindGamesToPollAsync(cancellationToken))
         {
-            if (schedule.FindGameToPoll(now) is { } gameStartsAt)
+            await SendAsync(groupId, gameStartsAt, retriesUnconfirmed: false, cancellationToken);
+        }
+    }
+
+    public async Task AssumeSentAsync(CancellationToken cancellationToken)
+    {
+        foreach (var (groupId, gameStartsAt) in await FindGamesToPollAsync(cancellationToken))
+        {
+            var (group, poll) = await ReserveAsync(
+                groupId,
+                gameStartsAt,
+                retriesUnconfirmed: false,
+                cancellationToken);
+
+            if (poll is not null)
             {
-                await SendAsync(schedule.GroupId, gameStartsAt, retriesUnconfirmed: false, cancellationToken);
+                await MarkUnconfirmedAsync(group, poll, cancellationToken);
             }
         }
     }
@@ -133,6 +141,21 @@ public sealed class PollService(
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<List<(Guid GroupId, DateTimeOffset GameStartsAt)>> FindGamesToPollAsync(
+        CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var schedules = await dbContext.PollSchedules.AsNoTracking()
+            .Where(schedule => dbContext.Groups.Any(
+                group => group.Id == schedule.GroupId && group.TelegramChatId != null))
+            .ToListAsync(cancellationToken);
+
+        return [.. schedules
+            .Select(schedule => (schedule.GroupId, StartsAt: schedule.FindGameToPoll(now)))
+            .Where(game => game.StartsAt is not null)
+            .Select(game => (game.GroupId, game.StartsAt!.Value))];
     }
 
     private async Task<PollSendResult> SendAsync(

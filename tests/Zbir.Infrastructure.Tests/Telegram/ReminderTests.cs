@@ -373,6 +373,59 @@ public abstract class ReminderTests(PostgresFixture postgres, RabbitMqFixture? r
     }
 
     [Fact]
+    public async Task Restored_BackupFromBeforeReminders_RemindsOnlyNextWeek()
+    {
+        await StartAsync();
+        await AddDebtorAsync("Андрій Тестовий", _playerId);
+        _scenario.Time.Advance(TimeSpan.FromHours(1));
+        await AssumeEverythingSentAsync();
+
+        await SendDueAsync();
+        Assert.Empty(_scenario.Bot.TextsTo(_playerId));
+
+        _scenario.Time.Advance(TimeSpan.FromDays(7));
+        await SendDueAsync();
+        Assert.Single(_scenario.Bot.TextsTo(_playerId));
+    }
+
+    [Fact]
+    public async Task Restored_BeforeReminderTime_RemindsAsUsual()
+    {
+        await StartAsync();
+        await AddDebtorAsync("Андрій Тестовий", _playerId);
+        _scenario.Time.AdjustTime(TelegramScenario.Kyiv("2026-01-20T12:00"));
+        await AssumeEverythingSentAsync();
+        _scenario.Time.Advance(TimeSpan.FromHours(1));
+
+        await SendDueAsync();
+
+        Assert.Single(_scenario.Bot.TextsTo(_playerId));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Restored_UnfinishedReminder_IsNotRepeatedAndIsReported(bool isSending)
+    {
+        await StartAsync();
+        await AddDebtorAsync("Андрій Тестовий", _playerId);
+        await QueueDueAsync();
+
+        if (isSending)
+        {
+            await StartSendingAsync();
+        }
+
+        await AssumeEverythingSentAsync();
+        await SendDueAsync();
+        await SendDueAsync();
+
+        Assert.Empty(_scenario.Bot.TextsTo(_playerId));
+        Assert.Equal(ReminderStatus.Unconfirmed, (await LoadReminderAsync())?.Status);
+        Assert.Single(_scenario.Bot.TextsTo(_scenario.OrganizerId), text => text.Contains("Не знаю"));
+    }
+
+    [Fact]
     public async Task Database_SecondReminderOnSameDay_IsRejected()
     {
         await StartAsync();
@@ -482,6 +535,13 @@ public abstract class ReminderTests(PostgresFixture postgres, RabbitMqFixture? r
     {
         await using var scope = _scenario.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<ReminderService>().QueueDueAsync(CancellationToken.None);
+    }
+
+    private async Task AssumeEverythingSentAsync()
+    {
+        await using var scope = _scenario.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<RestoredDataService>()
+            .AssumeEverythingSentAsync(CancellationToken.None);
     }
 
     private async Task StartSendingAsync()
