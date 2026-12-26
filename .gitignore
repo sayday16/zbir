@@ -355,3 +355,4 @@ web/node_modules/
 web/.angular/
 src/Zbir.Api/wwwroot/
 .previous-version
+backups/
