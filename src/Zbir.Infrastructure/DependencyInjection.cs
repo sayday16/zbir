@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Telegram.Bot;
 using Zbir.Infrastructure.Games;
+using Zbir.Infrastructure.Messaging;
 using Zbir.Infrastructure.Monobank;
 using Zbir.Infrastructure.Payments;
 using Zbir.Infrastructure.Persistence;
@@ -65,8 +67,21 @@ public static class DependencyInjection
             .AddScoped<ReminderService>()
             .AddScoped<ReminderReportService>()
             .AddScoped<OutboxSender>()
+            .AddSingleton<PublishedMessages>()
+            .AddScoped<OutboxDispatcher>()
             .AddScoped<BalanceService>()
             .AddScoped<TelegramUpdateHandler>();
+
+    public static IServiceCollection AddOutboxQueue(this IServiceCollection services, string connectionString)
+    {
+        var uri = new Uri(connectionString);
+
+        return services
+            .AddSingleton(provider => new RabbitMqOutboxQueue(
+                uri,
+                provider.GetRequiredService<ILogger<RabbitMqOutboxQueue>>()))
+            .AddSingleton<IOutboxQueue>(provider => provider.GetRequiredService<RabbitMqOutboxQueue>());
+    }
 
     public static IServiceCollection AddMonobank(this IServiceCollection services, string? token)
     {

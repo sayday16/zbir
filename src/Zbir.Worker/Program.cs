@@ -51,6 +51,9 @@ builder.Services.AddHostedService<DatabaseConnectionCheck>();
 
 var hasMonobankToken = !string.IsNullOrWhiteSpace(builder.Configuration["Monobank:Token"]);
 
+var rabbitMqConnection = builder.Configuration.GetConnectionString("RabbitMq");
+var hasRabbitMq = !string.IsNullOrWhiteSpace(rabbitMqConnection);
+
 if (hasTelegramToken)
 {
     builder.Services
@@ -58,6 +61,13 @@ if (hasTelegramToken)
         .AddHostedService<GamePollsJob>()
         .AddHostedService<RemindersJob>()
         .AddHostedService<OutboxJob>();
+}
+
+if (hasTelegramToken && hasRabbitMq)
+{
+    builder.Services
+        .AddOutboxQueue(rabbitMqConnection!)
+        .AddHostedService<OutboxQueueJob>();
 }
 
 if (hasMonobankToken)
@@ -73,6 +83,11 @@ var logger = host.Services.GetRequiredService<ILogger<Program>>();
 if (!hasTelegramToken)
 {
     logger.LogWarning("Telegram:Token is not set, the bot is off");
+}
+
+if (!hasRabbitMq)
+{
+    logger.LogWarning("ConnectionStrings:RabbitMq is not set, messages are sent without the queue");
 }
 
 if (!hasMonobankToken)
