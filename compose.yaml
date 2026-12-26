@@ -1,5 +1,5 @@
 x-database: &database
-  ConnectionStrings__Zbir: Host=postgres;Database=zbir;Username=zbir;Password=${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD};GSS Encryption Mode=Disable
+  ConnectionStrings__Zbir: Host=postgres;Database=${POSTGRES_DATABASE:-zbir};Username=zbir;Password=${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD};GSS Encryption Mode=Disable
 
 services:
   postgres:

@@ -63,6 +63,7 @@ public static class DependencyInjection
             .AddScoped<GroupChatService>()
             .AddScoped<JoinService>()
             .AddScoped<PollService>()
+            .AddScoped<RestoredDataService>()
             .AddScoped<ReminderConditions>()
             .AddScoped<ReminderService>()
             .AddScoped<ReminderReportService>()

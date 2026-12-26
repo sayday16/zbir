@@ -73,6 +73,8 @@ release second
 check "update starts the new API" "${versions[1]}" "$(running_version api)"
 check "update starts the new worker" "${versions[1]}" "$(running_version worker)"
 
+check "update saves a backup" 1 "$(find backups -name 'zbir-before-update-*.dump' | wc -l | tr -d ' ')"
+
 ./deploy.sh rollback
 check "rollback starts the previous version" "${versions[0]}" "$(running_version api)"
 check "data is kept" 1 "$(docker compose exec -T postgres psql -U zbir -d zbir -Atc 'SELECT count(*) FROM "Groups"')"

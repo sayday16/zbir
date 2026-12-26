@@ -3,6 +3,7 @@
 **/.git
 **/.vs
 **/.env
+backups
 tests
 web/node_modules
 web/.angular

@@ -55,6 +55,11 @@ deploy() {
   current=$(current_version)
 
   pull_images "$target"
+
+  if docker compose ps --services --status running 2> /dev/null | grep -qx postgres; then
+    ./backup.sh create before-update
+  fi
+
   git checkout --quiet --detach "$target"
 
   if [ -n "$current" ] && [ "$current" != "$target" ]; then

@@ -16,7 +16,8 @@ public sealed class TelegramCommand(
     ZbirDbContext dbContext,
     MonobankClient monobank,
     TimeProvider timeProvider,
-    BotProfile? profile = null)
+    BotProfile? profile = null,
+    RestoredDataService? restoredData = null)
 {
     private const int CodeBytes = 16;
 
@@ -26,6 +27,7 @@ public sealed class TelegramCommand(
           telegram schedule <groupId> <poll day> <HH:mm> <game day> <HH:mm>
           telegram reminders <groupId> <day> <HH:mm>
           telegram reminders <groupId> off
+          telegram restored
         """;
 
     public async Task<int> RunAsync(string[] args)
@@ -69,6 +71,8 @@ public sealed class TelegramCommand(
                     && TryParseTime(time, out var parsedTime)
                     && parsedTime < ReminderSchedule.EndTime:
                 return await SetRemindersAsync(groupId, parsedDay, parsedTime);
+            case ["restored"]:
+                return await AssumeEverythingSentAsync();
             default:
                 Console.Error.WriteLine(Usage);
                 return 2;
@@ -93,6 +97,20 @@ public sealed class TelegramCommand(
         group.IssueConnectionCode(code, timeProvider.GetUtcNow());
         await dbContext.SaveChangesAsync();
         Console.WriteLine($"Send this message to the group chat within an hour: /connect@{username} {code}");
+
+        return 0;
+    }
+
+    private async Task<int> AssumeEverythingSentAsync()
+    {
+        if (restoredData is null)
+        {
+            Console.Error.WriteLine("Telegram:Token is not set.");
+            return 1;
+        }
+
+        await restoredData.AssumeEverythingSentAsync(CancellationToken.None);
+        Console.WriteLine("Unfinished messages will not be repeated.");
 
         return 0;
     }

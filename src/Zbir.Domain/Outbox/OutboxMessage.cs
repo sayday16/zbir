@@ -139,6 +139,16 @@ public sealed class OutboxMessage
         Finish(OutboxStatus.Unconfirmed, now, reason);
     }
 
+    public void AssumeSent(DateTimeOffset now, string reason)
+    {
+        if (Status is not (OutboxStatus.Waiting or OutboxStatus.Sending))
+        {
+            throw new InvalidOperationException("The message is already finished.");
+        }
+
+        Finish(OutboxStatus.Unconfirmed, now, reason);
+    }
+
     public void Reject(DateTimeOffset now, string reason)
     {
         EnsureStatus(OutboxStatus.Sending);

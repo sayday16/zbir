@@ -108,6 +108,8 @@ jobs:
       - run: docker compose down --volumes
       - name: Check update and rollback
         run: tests/deploy-test.sh zbir-api zbir-worker
+      - name: Check backup and restore
+        run: tests/backup-test.sh zbir-api zbir-worker
 
   publish:
     if: github.event_name == 'push'
