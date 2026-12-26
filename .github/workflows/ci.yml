@@ -62,3 +62,34 @@ jobs:
         run: curl --fail --silent --show-error http://localhost:8080/ | grep app-root
       - if: failure()
         run: docker compose logs
+
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare server settings
+        run: |
+          sed \
+            -e "s/^SITE_DOMAIN=.*/SITE_DOMAIN=localhost/" \
+            -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" \
+            -e "s/^RABBITMQ_PASSWORD=.*/RABBITMQ_PASSWORD=$(openssl rand -hex 16)/" \
+            .env.production.example > .env
+      - name: Check that tokens are required
+        run: |
+          if docker compose config --quiet; then exit 1; fi
+          sed -i -e "s/^TELEGRAM_TOKEN=.*/TELEGRAM_TOKEN=1:test/" -e "s/^MONOBANK_TOKEN=.*/MONOBANK_TOKEN=test/" .env
+          docker compose config --quiet
+      - name: Check that only Caddy has public ports
+        run: |
+          docker compose config --format json \
+            | jq -e '[.services | to_entries[] | select(.value.ports) | .key] == ["caddy"]'
+      - run: docker compose up -d --build caddy
+      - name: Check HTTPS
+        run: |
+          curl --insecure --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors https://localhost/health
+          curl --insecure --fail --silent --show-error https://localhost/ | grep app-root
+      - name: Check redirect to HTTPS
+        run: test "$(curl --silent --output /dev/null --write-out '%{redirect_url}' http://localhost/health)" = "https://localhost/health"
+      - if: failure()
+        run: docker compose logs
