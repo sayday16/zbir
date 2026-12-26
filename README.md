@@ -64,6 +64,7 @@ flowchart LR
 - **Match time follows the server clock.** The app measures the difference with the phone clock, so a wrong phone clock does not change the match.
 - **Recording is handed over only when everything is sent.** Otherwise two people could record the same match.
 - **The app talks to Telegram without its script.** A small bridge replaces `telegram-web-app.js`, so the app does not load anything from another site and opens from the cache.
+- **A server runs only images that passed CI.** A version is a commit, so the running code and its Compose files always match.
 - **On a server only Caddy is public.** It gets and renews the HTTPS certificate itself. PostgreSQL, RabbitMQ and the API are reachable only inside the Docker network.
 
 ## Match rules
@@ -285,7 +286,7 @@ Saved actions belong to the address, so keep the same one during a game. An open
 
 ## Run on a server
 
-The server settings are in `compose.production.yaml`. They add HTTPS, close the ports of the database and the queue, start everything again after a reboot, and limit memory and logs.
+The server settings are in `compose.production.yaml`. They add HTTPS, close the ports of the database and the queue, start everything again after a reboot, and limit memory and logs. The server does not build anything: after every merge to `main` CI checks the code and publishes images for x64 and Arm to the GitHub Container Registry, tagged with the commit.
 
 Requirements: a Linux server (x64 or Arm) with at least 2 GB of memory, Docker with Compose, open ports 80 and 443, and a domain that points to the server. A free [DuckDNS](https://www.duckdns.org/) subdomain is enough. Use a separate bot, because only one worker can run with the same bot token.
 
@@ -297,12 +298,12 @@ Requirements: a Linux server (x64 or Arm) with at least 2 GB of memory, Docker w
    install -m 600 .env.production.example .env
    ```
 
-2. Fill in every line of `.env`. `SITE_DOMAIN` is the domain without `https://`. Use only letters and digits in the RabbitMQ password. Compose does not start while a value is missing.
+2. Fill in every line of `.env` except `ZBIR_VERSION`, which the script sets. `SITE_DOMAIN` is the domain without `https://`. Use only letters and digits in the RabbitMQ password. Compose does not start while a value is missing.
 
 3. Start everything:
 
    ```bash
-   docker compose up -d --build
+   ./deploy.sh update
    ```
 
 4. Open `https://<your domain>/health`. The expected response is `Healthy`. Caddy needs up to a minute to get the first certificate.
@@ -312,6 +313,13 @@ The database is new and empty. The worker commands run in a one-off container, f
 ```bash
 docker compose run --rm worker payments group-add "Futsal"
 ```
+
+| Command | Result |
+| --- | --- |
+| `./deploy.sh update` | Starts the latest version from `main` and waits until it is healthy |
+| `./deploy.sh rollback` | Returns to the version that ran before |
+
+If the images are not published yet, `update` changes nothing. `rollback` keeps the data and refuses to run when the versions have different migrations, because the old code may not work with the new tables.
 
 Keep the same domain: actions saved on phones without internet belong to it.
 

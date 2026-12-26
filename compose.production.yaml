@@ -17,10 +17,14 @@ services:
     logging: *logging
 
   migrate:
+    image: ghcr.io/sayday16/zbir-api:${ZBIR_VERSION:?Run ./deploy.sh update}
+    build: !reset null
     mem_limit: 384m
     logging: *logging
 
   api:
+    image: ghcr.io/sayday16/zbir-api:${ZBIR_VERSION:?Run ./deploy.sh update}
+    build: !reset null
     ports: !reset []
     environment:
       Telegram__Token: ${TELEGRAM_TOKEN:?Set TELEGRAM_TOKEN in .env}
@@ -28,6 +32,8 @@ services:
     logging: *logging
 
   worker:
+    image: ghcr.io/sayday16/zbir-worker:${ZBIR_VERSION:?Run ./deploy.sh update}
+    build: !reset null
     environment:
       Telegram__Token: ${TELEGRAM_TOKEN:?Set TELEGRAM_TOKEN in .env}
       Monobank__Token: ${MONOBANK_TOKEN:?Set MONOBANK_TOKEN in .env}
