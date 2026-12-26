@@ -104,7 +104,6 @@ public sealed class PollServiceTests(PostgresFixture postgres) : IClassFixture<P
     {
         await StartAsync();
         await AssumeEverythingSentAsync();
-        await AssumeEverythingSentAsync();
 
         await _scenario.SendDuePollsAsync();
         Assert.Empty(_scenario.Polls);
