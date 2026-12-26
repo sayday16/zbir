@@ -4,7 +4,7 @@ using Telegram.Bot.Types.Enums;
 namespace Zbir.Infrastructure.Tests.Telegram;
 
 public sealed class UnreadableMessageTests(PostgresFixture postgres)
-    : IClassFixture<PostgresFixture>, IAsyncDisposable
+    : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
     private readonly TelegramScenario _scenario = new(postgres);
     private readonly long _playerId = TelegramScenario.NewTelegramId();
@@ -51,7 +51,9 @@ public sealed class UnreadableMessageTests(PostgresFixture postgres)
         Assert.Empty(_scenario.Bot.Messages);
     }
 
-    public ValueTask DisposeAsync() => _scenario.DisposeAsync();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _scenario.DisposeAsync().AsTask();
 
     private static Message CreateContent(string kind) => kind switch
     {

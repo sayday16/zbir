@@ -4,7 +4,7 @@ using Zbir.Domain.Groups;
 
 namespace Zbir.Infrastructure.Tests.Telegram;
 
-public sealed class JoinServiceTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>, IAsyncDisposable
+public sealed class JoinServiceTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
     private readonly TelegramScenario _scenario = new(postgres);
     private readonly long _playerId = TelegramScenario.NewTelegramId();
@@ -143,7 +143,9 @@ public sealed class JoinServiceTests(PostgresFixture postgres) : IClassFixture<P
         Assert.Equal(0, await CountSubmittedAsync());
     }
 
-    public ValueTask DisposeAsync() => _scenario.DisposeAsync();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _scenario.DisposeAsync().AsTask();
 
     private Task<int> CountSubmittedAsync() => _scenario.QueryAsync(
         dbContext => dbContext.JoinRequests.CountAsync(request => request.GroupId == _scenario.Group.Id

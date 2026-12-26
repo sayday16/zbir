@@ -6,7 +6,7 @@ using Zbir.Infrastructure.Telegram;
 namespace Zbir.Infrastructure.Tests.Telegram;
 
 public sealed class TelegramUpdateReaderTests(PostgresFixture postgres)
-    : IClassFixture<PostgresFixture>, IAsyncDisposable
+    : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
     private readonly TelegramScenario _scenario = new(postgres);
 
@@ -37,5 +37,7 @@ public sealed class TelegramUpdateReaderTests(PostgresFixture postgres)
         Assert.Equal([null, 9], _scenario.Bot.UpdateRequests.Select(request => request.Offset));
     }
 
-    public ValueTask DisposeAsync() => _scenario.DisposeAsync();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _scenario.DisposeAsync().AsTask();
 }

@@ -5,7 +5,7 @@ using Telegram.Bot.Types.Enums;
 namespace Zbir.Infrastructure.Tests.Telegram;
 
 public sealed class GroupChatServiceTests(PostgresFixture postgres)
-    : IClassFixture<PostgresFixture>, IAsyncDisposable
+    : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
     private readonly TelegramScenario _scenario = new(postgres);
 
@@ -89,7 +89,9 @@ public sealed class GroupChatServiceTests(PostgresFixture postgres)
         Assert.Equal(newChatId, (await LoadGroupAsync()).TelegramChatId);
     }
 
-    public ValueTask DisposeAsync() => _scenario.DisposeAsync();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _scenario.DisposeAsync().AsTask();
 
     private Task<Zbir.Domain.Groups.Group> LoadGroupAsync() =>
         _scenario.QueryAsync(dbContext => dbContext.Groups.SingleAsync(group => group.Id == _scenario.Group.Id));

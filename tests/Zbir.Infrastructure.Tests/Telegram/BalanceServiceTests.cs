@@ -4,7 +4,7 @@ using Zbir.Domain.Payments;
 
 namespace Zbir.Infrastructure.Tests.Telegram;
 
-public sealed class BalanceServiceTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>, IAsyncDisposable
+public sealed class BalanceServiceTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
     private readonly TelegramScenario _scenario = new(postgres);
     private readonly long _playerId = TelegramScenario.NewTelegramId();
@@ -59,7 +59,9 @@ public sealed class BalanceServiceTests(PostgresFixture postgres) : IClassFixtur
         Assert.DoesNotContain(_scenario.Group.Name, _scenario.Bot.LastMessageTo(strangerId).Text);
     }
 
-    public ValueTask DisposeAsync() => _scenario.DisposeAsync();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _scenario.DisposeAsync().AsTask();
 
     private async Task<Member> AddMemberAsync()
     {

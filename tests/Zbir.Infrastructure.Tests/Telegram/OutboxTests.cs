@@ -8,7 +8,7 @@ using Game = Zbir.Domain.Games.Game;
 namespace Zbir.Infrastructure.Tests.Telegram;
 
 public abstract class OutboxTests(PostgresFixture postgres, RabbitMqFixture? rabbitMq)
-    : IClassFixture<PostgresFixture>, IAsyncDisposable
+    : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
     private const string Name = "Андрій Тестовий";
 
@@ -172,7 +172,9 @@ public abstract class OutboxTests(PostgresFixture postgres, RabbitMqFixture? rab
         Assert.Single(_scenario.Bot.TextsTo(_playerId));
     }
 
-    public ValueTask DisposeAsync() => _scenario.DisposeAsync();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _scenario.DisposeAsync().AsTask();
 
     private async Task QueueAsync()
     {
