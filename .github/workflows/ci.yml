@@ -90,8 +90,8 @@ jobs:
             | jq -e '[.services | to_entries[] | select(.value.ports) | .key] == ["caddy"]'
       - name: Build images
         run: |
-          docker build --target api --tag ghcr.io/sayday16/zbir-api:test .
-          docker build --target worker --tag ghcr.io/sayday16/zbir-worker:test .
+          docker build --target api --tag zbir-api --tag ghcr.io/sayday16/zbir-api:test .
+          docker build --target worker --tag zbir-worker --tag ghcr.io/sayday16/zbir-worker:test .
       - name: Show who uses the public ports
         run: sudo ss -Htanup "( sport = :80 or sport = :443 )"
       - run: docker compose up -d caddy
@@ -107,7 +107,7 @@ jobs:
           docker compose logs
       - run: docker compose down --volumes
       - name: Check update and rollback
-        run: tests/deploy-test.sh ghcr.io/sayday16/zbir-api:test ghcr.io/sayday16/zbir-worker:test
+        run: tests/deploy-test.sh zbir-api zbir-worker
 
   publish:
     if: github.event_name == 'push'
