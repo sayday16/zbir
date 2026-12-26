@@ -16,7 +16,8 @@ public sealed class TelegramUpdatesJob(
     private static readonly BotCommand[] PrivateCommands =
     [
         new("balance", "Мій борг"),
-        new("requests", "Заявки гравців (для організатора)")
+        new("requests", "Заявки гравців (для організатора)"),
+        new("payments", "Нерозібрані платежі (для організатора)")
     ];
 
     private static readonly BotCommand[] GroupCommands = [new("join", "Приєднатися до групи")];

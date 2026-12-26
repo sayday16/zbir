@@ -27,4 +27,6 @@ public static class PayerSignature
     }
 
     public static bool IsOwnerCard(string? signature) => signature == OwnerCard;
+
+    public static bool CanBeRemembered(string? signature) => signature is not null && !IsOwnerCard(signature);
 }

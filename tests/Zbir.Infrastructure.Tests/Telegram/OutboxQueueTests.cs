@@ -12,7 +12,7 @@ namespace Zbir.Infrastructure.Tests.Telegram;
 
 [Collection(RabbitMqCollection.Name)]
 public sealed class OutboxQueueTests(PostgresFixture postgres, RabbitMqFixture rabbitMq)
-    : IClassFixture<PostgresFixture>, IAsyncDisposable
+    : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
@@ -160,7 +160,9 @@ public sealed class OutboxQueueTests(PostgresFixture postgres, RabbitMqFixture r
         Assert.Single(_scenario.Bot.TextsTo(_playerId));
     }
 
-    public async ValueTask DisposeAsync()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
         if (_queue is not null)
         {

@@ -13,7 +13,7 @@ using Zbir.Infrastructure.Telegram;
 namespace Zbir.Infrastructure.Tests.Telegram;
 
 public abstract class ReminderTests(PostgresFixture postgres, RabbitMqFixture? rabbitMq)
-    : IClassFixture<PostgresFixture>, IAsyncDisposable
+    : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
     private const string PaymentUrl = "https://send.monobank.test/jar/test";
 
@@ -249,6 +249,26 @@ public abstract class ReminderTests(PostgresFixture postgres, RabbitMqFixture? r
     }
 
     [Fact]
+    public async Task SendDue_PaymentReviewedWithButtons_RemindsOnlyWhoStillOwes()
+    {
+        await StartAsync();
+        var otherId = TelegramScenario.NewTelegramId();
+        await AddDebtorAsync("Андрій Тестовий", _playerId);
+        await AddDebtorAsync("Богдан Вигаданий", otherId);
+        _scenario.Statement.Add("Від: Невідомий", occurredAt: PaidAt);
+        await SendDueAsync();
+        Assert.Empty(_scenario.Bot.TextsTo(otherId));
+
+        await _scenario.PressAsync(_scenario.OrganizerId, "Інший учасник");
+        await _scenario.PressAsync(_scenario.OrganizerId, "Андрій Тестовий");
+        await _scenario.PressAsync(_scenario.OrganizerId, "Лише цей раз");
+        await SendDueAsync();
+
+        Assert.Empty(_scenario.Bot.TextsTo(_playerId));
+        Assert.Single(_scenario.Bot.TextsTo(otherId));
+    }
+
+    [Fact]
     public async Task SendDue_GroupWithoutJar_RemindsWithoutStatement()
     {
         await StartAsync(connectsJar: false);
@@ -390,7 +410,9 @@ public abstract class ReminderTests(PostgresFixture postgres, RabbitMqFixture? r
             new HttpRequestException(HttpRequestError.ConnectionError, "No connection"))
     ];
 
-    public async ValueTask DisposeAsync()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
         await RemoveScheduleAsync();
         await _scenario.DisposeAsync();

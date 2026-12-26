@@ -7,5 +7,6 @@ public enum OutboxKind
     ReminderReport = 3,
     PollCheck = 4,
     JoinRequest = 5,
-    JoinResult = 6
+    JoinResult = 6,
+    PaymentReview = 7
 }

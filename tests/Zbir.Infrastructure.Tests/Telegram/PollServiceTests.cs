@@ -5,7 +5,7 @@ using Zbir.Domain.Polls;
 
 namespace Zbir.Infrastructure.Tests.Telegram;
 
-public sealed class PollServiceTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>, IAsyncDisposable
+public sealed class PollServiceTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>, IAsyncLifetime
 {
     private readonly TelegramScenario _scenario = new(postgres);
     private readonly long _playerId = TelegramScenario.NewTelegramId();
@@ -160,7 +160,9 @@ public sealed class PollServiceTests(PostgresFixture postgres) : IClassFixture<P
             new HttpRequestException(HttpRequestError.ConnectionError, "No connection"))
     ];
 
-    public ValueTask DisposeAsync() => _scenario.DisposeAsync();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => _scenario.DisposeAsync().AsTask();
 
     private async Task StartAsync()
     {

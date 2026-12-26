@@ -14,6 +14,7 @@ internal sealed class OutboxQueueRunner(RabbitMqOutboxQueue queue, IServiceScope
     private Task _consuming = Task.CompletedTask;
     private int _publishedCount;
     private int _handledCount;
+    private bool _isDisposed;
 
     public void Start() => _consuming = queue.ConsumeAsync(HandleAsync, _stopping.Token);
 
@@ -41,6 +42,12 @@ internal sealed class OutboxQueueRunner(RabbitMqOutboxQueue queue, IServiceScope
 
     public async ValueTask DisposeAsync()
     {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        _isDisposed = true;
         await _stopping.CancelAsync();
         await _consuming.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         await queue.DisposeAsync();

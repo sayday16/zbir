@@ -264,9 +264,11 @@ public sealed class OutboxSender(
         _ => null
     };
 
-    private static InlineKeyboardMarkup? CreateMarkup(OutboxMessage message) =>
-        message.Buttons.Count == 0
-            ? null
-            : new InlineKeyboardMarkup(message.Buttons.Select(
-                button => InlineKeyboardButton.WithCallbackData(button.Text, button.Data)));
+    private static InlineKeyboardMarkup? CreateMarkup(OutboxMessage message) => message switch
+    {
+        { Buttons.Count: 0 } => null,
+        { Kind: OutboxKind.PaymentReview } => PaymentCard.CreateMarkup(message.Buttons),
+        _ => new InlineKeyboardMarkup(message.Buttons.Select(
+            button => InlineKeyboardButton.WithCallbackData(button.Text, button.Data)))
+    };
 }
