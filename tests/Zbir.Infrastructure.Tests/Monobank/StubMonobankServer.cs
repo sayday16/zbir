@@ -33,17 +33,18 @@ internal sealed class StubMonobankServer(TimeProvider timeProvider) : HttpMessag
 
     public void Fail(Exception exception) => _responses.Enqueue(() => throw exception);
 
-    protected override Task<HttpResponseMessage> SendAsync(
+    protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
         Requests.Add(new ReceivedRequest(
             request.RequestUri!.AbsolutePath,
             request.Headers.GetValues("X-Token").Single(),
-            timeProvider.GetUtcNow()));
+            timeProvider.GetUtcNow(),
+            request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken)));
 
-        return Task.FromResult(_responses.Dequeue()());
+        return _responses.Dequeue()();
     }
 }
 
-internal sealed record ReceivedRequest(string Path, string Token, DateTimeOffset ReceivedAt);
+internal sealed record ReceivedRequest(string Path, string Token, DateTimeOffset ReceivedAt, string? Body);
