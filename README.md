@@ -65,6 +65,7 @@ flowchart LR
 - **Recording is handed over only when everything is sent.** Otherwise two people could record the same match.
 - **The app talks to Telegram without its script.** A small bridge replaces `telegram-web-app.js`, so the app does not load anything from another site and opens from the cache.
 - **A server runs only images that passed CI.** A version is a commit, so the running code and its Compose files always match.
+- **A restored database never repeats messages.** Everything unfinished in the copy is treated as possibly sent, because a lost reminder is better than a duplicate.
 - **On a server only Caddy is public.** It gets and renews the HTTPS certificate itself. PostgreSQL, RabbitMQ and the API are reachable only inside the Docker network.
 
 ## Match rules
@@ -320,6 +321,27 @@ docker compose run --rm worker payments group-add "Futsal"
 | `./deploy.sh rollback` | Returns to the version that ran before |
 
 If the images are not published yet, `update` changes nothing. `rollback` keeps the data and refuses to run when the versions have different migrations, because the old code may not work with the new tables.
+
+Turn on a backup every night, at 01:30 by the server clock:
+
+```bash
+./backup.sh schedule
+```
+
+| Command | Result |
+| --- | --- |
+| `./backup.sh create` | Saves a copy of the database to `backups` now |
+| `./backup.sh restore <file>` | Replaces the data with a copy, after a confirmation |
+
+The last 14 nightly copies are kept. `./deploy.sh` also saves a copy before every change of version, and `restore` saves the current data first. The copy is restored into a separate database and replaces the current one only when everything succeeded.
+
+An old copy does not know which messages were sent after it. So after a restore unfinished messages are not repeated, reminders that were due today are skipped, and the bot asks the organizer about the poll.
+
+The copies contain names, debts and Telegram ids, so keep them private. Download them to your computer regularly, because a copy on the same server does not help if the server is lost:
+
+```bash
+scp "<user>@<your domain>:zbir/backups/*.dump" .
+```
 
 Keep the same domain: actions saved on phones without internet belong to it.
 
