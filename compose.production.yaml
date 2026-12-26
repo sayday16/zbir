@@ -1,0 +1,58 @@
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  postgres:
+    ports: !reset []
+    restart: unless-stopped
+    mem_limit: 384m
+    logging: *logging
+
+  rabbitmq:
+    ports: !reset []
+    mem_limit: 384m
+    logging: *logging
+
+  migrate:
+    mem_limit: 384m
+    logging: *logging
+
+  api:
+    ports: !reset []
+    environment:
+      Telegram__Token: ${TELEGRAM_TOKEN:?Set TELEGRAM_TOKEN in .env}
+    mem_limit: 384m
+    logging: *logging
+
+  worker:
+    environment:
+      Telegram__Token: ${TELEGRAM_TOKEN:?Set TELEGRAM_TOKEN in .env}
+      Monobank__Token: ${MONOBANK_TOKEN:?Set MONOBANK_TOKEN in .env}
+      MiniApp__Url: https://${SITE_DOMAIN:?Set SITE_DOMAIN in .env}
+    mem_limit: 384m
+    logging: *logging
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?Set SITE_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: *logging
+    depends_on:
+      - api
+
+volumes:
+  caddy-data:
+  caddy-config:
