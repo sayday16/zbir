@@ -49,11 +49,15 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Generate database password
-        run: echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" > .env
+      - name: Generate passwords
+        run: |
+          echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" > .env
+          echo "RABBITMQ_PASSWORD=$(openssl rand -hex 16)" >> .env
       - run: docker compose up -d --build
       - name: Check health endpoint
         run: curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors http://localhost:8080/health
+      - name: Check RabbitMQ
+        run: docker compose up -d --wait --no-recreate rabbitmq
       - name: Check Mini App page
         run: curl --fail --silent --show-error http://localhost:8080/ | grep app-root
       - if: failure()
