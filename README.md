@@ -64,6 +64,7 @@ flowchart LR
 - **Match time follows the server clock.** The app measures the difference with the phone clock, so a wrong phone clock does not change the match.
 - **Recording is handed over only when everything is sent.** Otherwise two people could record the same match.
 - **The app talks to Telegram without its script.** A small bridge replaces `telegram-web-app.js`, so the app does not load anything from another site and opens from the cache.
+- **On a server only Caddy is public.** It gets and renews the HTTPS certificate itself. PostgreSQL, RabbitMQ and the API are reachable only inside the Docker network.
 
 ## Match rules
 
@@ -281,6 +282,38 @@ Requirements: everything from [Run the Telegram bot](#run-the-telegram-bot), Nod
 The free ngrok plan allows 20,000 requests a month. An open app asks for updates every 15 seconds, about 500 requests in two hours.
 
 Saved actions belong to the address, so keep the same one during a game. An open app keeps working without internet. Telegram itself needs internet to open the app from the chat.
+
+## Run on a server
+
+The server settings are in `compose.production.yaml`. They add HTTPS, close the ports of the database and the queue, start everything again after a reboot, and limit memory and logs.
+
+Requirements: a Linux server (x64 or Arm) with at least 2 GB of memory, Docker with Compose, open ports 80 and 443, and a domain that points to the server. A free [DuckDNS](https://www.duckdns.org/) subdomain is enough. Use a separate bot, because only one worker can run with the same bot token.
+
+1. Clone the repository and create the settings, readable only by you:
+
+   ```bash
+   git clone https://github.com/sayday16/zbir.git
+   cd zbir
+   install -m 600 .env.production.example .env
+   ```
+
+2. Fill in every line of `.env`. `SITE_DOMAIN` is the domain without `https://`. Use only letters and digits in the RabbitMQ password. Compose does not start while a value is missing.
+
+3. Start everything:
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+4. Open `https://<your domain>/health`. The expected response is `Healthy`. Caddy needs up to a minute to get the first certificate.
+
+The database is new and empty. The worker commands run in a one-off container, for example:
+
+```bash
+docker compose run --rm worker payments group-add "Futsal"
+```
+
+Keep the same domain: actions saved on phones without internet belong to it.
 
 ## Mini App API
 
