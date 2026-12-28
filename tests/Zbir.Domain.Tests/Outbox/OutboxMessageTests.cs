@@ -53,6 +53,15 @@ public class OutboxMessageTests
     }
 
     [Fact]
+    public void CreateForMonth_AnyDay_ExpiresOnEveningOfNextFirstDay()
+    {
+        var message = OutboxMessage.CreateForMonth(Guid.NewGuid(), -1, "Text", new DateOnly(2025, 12, 15), Now);
+
+        Assert.Equal(new DateOnly(2025, 12, 1), message.StatisticsMonth);
+        Assert.Equal(new DateTimeOffset(2026, 1, 1, 19, 0, 0, TimeSpan.Zero), message.ExpiresAt);
+    }
+
+    [Fact]
     public void StartAttempt_UnknownDelivery_CannotRepeat()
     {
         var message = CreateMessage();
@@ -85,10 +94,11 @@ public class OutboxMessageTests
         Assert.Equal(KyivTime.FromLocal(new DateTime(2026, 1, 20, 21, 0, 0)), message.ExpiresAt);
     }
 
-    [Fact]
-    public void Create_ReminderWithoutRecord_IsRejected() =>
-        Assert.Throws<ArgumentException>(
-            () => OutboxMessage.Create(Guid.NewGuid(), OutboxKind.Reminder, 1, "Text", Now));
+    [Theory]
+    [InlineData(OutboxKind.Reminder)]
+    [InlineData(OutboxKind.MonthlyTop)]
+    public void Create_KindProtectedFromDuplicates_IsRejected(OutboxKind kind) =>
+        Assert.Throws<ArgumentException>(() => OutboxMessage.Create(Guid.NewGuid(), kind, 1, "Text", Now));
 
     private static OutboxMessage CreateMessage() =>
         OutboxMessage.Create(Guid.NewGuid(), OutboxKind.JoinResult, 1, "Text", Now);

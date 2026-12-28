@@ -69,6 +69,8 @@ public static class DependencyInjection
             .AddScoped<ReminderConditions>()
             .AddScoped<ReminderService>()
             .AddScoped<ReminderReportService>()
+            .AddScoped<StatisticsService>()
+            .AddScoped<MonthlyTopService>()
             .AddScoped<OutboxSender>()
             .AddSingleton<PublishedMessages>()
             .AddScoped<OutboxDispatcher>()
