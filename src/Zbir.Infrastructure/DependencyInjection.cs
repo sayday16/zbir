@@ -8,6 +8,7 @@ using Zbir.Infrastructure.Messaging;
 using Zbir.Infrastructure.Monobank;
 using Zbir.Infrastructure.Payments;
 using Zbir.Infrastructure.Persistence;
+using Zbir.Infrastructure.Statistics;
 using Zbir.Infrastructure.Telegram;
 
 namespace Zbir.Infrastructure;
@@ -39,6 +40,7 @@ public static class DependencyInjection
             .AddScoped<LateActionService>()
             .AddScoped<ChatSummaryService>()
             .AddScoped<FormatService>()
+            .AddScoped<StatisticsService>()
             .AddSingleton<ChatPeopleCounter>();
 
     public static IServiceCollection AddMonobankImport(this IServiceCollection services) =>

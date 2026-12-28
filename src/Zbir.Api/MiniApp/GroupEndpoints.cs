@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Zbir.Infrastructure.Games;
+using Zbir.Infrastructure.Statistics;
 
 namespace Zbir.Api.MiniApp;
 
@@ -23,6 +24,14 @@ internal static class GroupEndpoints
             ChatSummaryService chats,
             CancellationToken cancellationToken) =>
             chats.GetAsync(user.GetTelegramUserId(), groupId, cancellationToken));
+
+        api.MapGet("/groups/{groupId:guid}/statistics", (
+            Guid groupId,
+            string? month,
+            ClaimsPrincipal user,
+            StatisticsService statistics,
+            CancellationToken cancellationToken) =>
+            statistics.GetAsync(user.GetTelegramUserId(), groupId, month, cancellationToken));
 
         api.MapPut("/groups/{groupId:guid}/format", (
             Guid groupId,
