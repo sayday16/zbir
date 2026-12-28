@@ -22,6 +22,7 @@ const TEXTS: Record<string, string> = {
   cannot_record: 'Записувати може організатор або гравець команди, яка сидить. Якщо команд дві, будь-який їхній гравець.',
   already_recording: 'Запис уже веде інша людина.',
   recording_not_found: 'Запис не знайдено.',
+  month_invalid: 'Такого місяця немає.',
   action_id_reused: 'Номер дії вже використано.'
 };
 

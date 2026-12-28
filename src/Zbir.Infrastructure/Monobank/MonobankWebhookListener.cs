@@ -43,19 +43,26 @@ public sealed class MonobankWebhookListener : IDisposable
         HttpListenerContext context,
         CancellationToken cancellationToken)
     {
-        using var response = context.Response;
+        var response = context.Response;
 
-        if (context.Request.Url?.AbsolutePath != Path)
+        try
         {
-            response.StatusCode = (int)HttpStatusCode.NotFound;
-            return null;
+            if (context.Request.Url?.AbsolutePath != Path)
+            {
+                response.StatusCode = (int)HttpStatusCode.NotFound;
+                return null;
+            }
+
+            response.StatusCode = (int)HttpStatusCode.OK;
+
+            return context.Request.HttpMethod == HttpMethod.Post.Method
+                ? await ReadEventAsync(context.Request, cancellationToken)
+                : null;
         }
-
-        response.StatusCode = (int)HttpStatusCode.OK;
-
-        return context.Request.HttpMethod == HttpMethod.Post.Method
-            ? await ReadEventAsync(context.Request, cancellationToken)
-            : null;
+        finally
+        {
+            response.Close();
+        }
     }
 
     private static async Task<MonobankWebhookEvent?> ReadEventAsync(

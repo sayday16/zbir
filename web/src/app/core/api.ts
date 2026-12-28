@@ -4,6 +4,7 @@ import {
   ChatSummary,
   GameState,
   GameSummary,
+  GroupStatistics,
   GroupSummary,
   LateAction,
   MatchFormat,
@@ -41,6 +42,10 @@ export class Api {
 
   getGames(groupId: string): Promise<GameSummary[]> {
     return this.send('GET', `/groups/${groupId}/games`);
+  }
+
+  getStatistics(groupId: string, month: string | null): Promise<GroupStatistics> {
+    return this.send('GET', `/groups/${groupId}/statistics${month ? `?month=${month}` : ''}`);
   }
 
   getChat(groupId: string): Promise<ChatSummary> {

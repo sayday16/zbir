@@ -26,7 +26,10 @@ const LIST_KEY = 'groups';
       }
       @for (item of groups(); track item.group.id) {
         <section>
-          <h2>{{ item.group.name }}</h2>
+          <div class="between">
+            <h2>{{ item.group.name }}</h2>
+            <button type="button" (click)="statisticsOpened.emit(item.group)">Статистика</button>
+          </div>
           @for (game of item.games; track game.id) {
             <button type="button" class="line" (click)="opened.emit(game.id)">{{ format(game.startsAt) }}</button>
           } @empty {
@@ -84,6 +87,7 @@ export class GameList {
   protected readonly formatText = formatText;
 
   readonly opened = output<string>();
+  readonly statisticsOpened = output<GroupSummary>();
 
   constructor() {
     void this.load();

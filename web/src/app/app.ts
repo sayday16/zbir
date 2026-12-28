@@ -1,15 +1,17 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { AppUpdate } from './core/app-update';
 import { Confirmation } from './core/confirmation';
+import { GroupSummary } from './core/models';
 import { PhoneStorage } from './core/storage';
 import { Telegram } from './core/telegram';
 import { GameStores } from './game/game-stores';
 import { GameList } from './screens/game-list';
 import { GameScreen } from './screens/game-screen';
+import { StatisticsScreen } from './screens/statistics-screen';
 
 @Component({
   selector: 'app-root',
-  imports: [GameList, GameScreen],
+  imports: [GameList, GameScreen, StatisticsScreen],
   template: `
     @if (!telegram.userId) {
       <main class="page"><p class="empty">Відкрий застосунок у Telegram: чат з ботом, кнопка «Гра».</p></main>
@@ -26,8 +28,10 @@ import { GameScreen } from './screens/game-screen';
       }
       @if (gameId(); as id) {
         <app-game-screen [gameId]="id" (closed)="close()" />
+      } @else if (statisticsGroup(); as group) {
+        <app-statistics-screen [group]="group" (closed)="close()" />
       } @else {
-        <app-game-list (opened)="gameId.set($event)" />
+        <app-game-list (opened)="gameId.set($event)" (statisticsOpened)="statisticsGroup.set($event)" />
       }
     }
     @if (confirmation.question(); as question) {
@@ -58,7 +62,8 @@ export class App {
   protected readonly storage = inject(PhoneStorage);
   protected readonly confirmation = inject(Confirmation);
   protected readonly gameId = signal(this.stores.findUnfinishedGameId());
-  private readonly canGoBack = computed(() => this.gameId() !== null);
+  protected readonly statisticsGroup = signal<GroupSummary | null>(null);
+  private readonly canGoBack = computed(() => this.gameId() !== null || this.statisticsGroup() !== null);
 
   constructor() {
     this.telegram.start();
@@ -73,6 +78,7 @@ export class App {
   protected close(): void {
     this.stores.close();
     this.gameId.set(null);
+    this.statisticsGroup.set(null);
   }
 
   private goBack(): void {

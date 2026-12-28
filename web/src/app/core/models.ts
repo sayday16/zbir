@@ -12,6 +12,44 @@ export interface GroupSummary {
   teamCount: number;
 }
 
+export interface PlayerRow {
+  memberId: string;
+  displayName: string;
+  gamesAttended: number;
+  matches: number;
+  wins: number;
+  goals: number;
+  knownPlayTimeMs: number;
+  matchesWithUnknownTime: number;
+  longestStreak: number;
+}
+
+export interface LeaderRow {
+  place: number;
+  memberId: string;
+  value: number;
+}
+
+export interface PairRow {
+  place: number;
+  firstMemberId: string;
+  secondMemberId: string;
+  matches: number;
+  wins: number;
+}
+
+export interface GroupStatistics {
+  memberId: string;
+  month: string | null;
+  months: string[];
+  players: PlayerRow[];
+  scorers: LeaderRow[];
+  winners: LeaderRow[];
+  streaks: LeaderRow[];
+  minPairMatches: number;
+  pairs: PairRow[];
+}
+
 export interface GameSummary {
   id: string;
   startsAt: string;
