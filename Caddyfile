@@ -1,4 +1,9 @@
 {$SITE_DOMAIN} {
 	encode zstd gzip
-	reverse_proxy api:8080
+	handle /monobank-check/* {
+		reverse_proxy webhook-check:8081
+	}
+	handle {
+		reverse_proxy api:8080
+	}
 }

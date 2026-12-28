@@ -7,8 +7,9 @@ public sealed class OutboxQueueJob(
     RabbitMqOutboxQueue queue,
     IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
+    JobHeartbeat heartbeat,
     ILogger<OutboxQueueJob> logger)
-    : RepeatingJob(scopeFactory, timeProvider, logger, ReconnectDelay)
+    : RepeatingJob(scopeFactory, timeProvider, heartbeat, logger, ReconnectDelay)
 {
     private static readonly TimeSpan ReconnectDelay = TimeSpan.FromSeconds(15);
 

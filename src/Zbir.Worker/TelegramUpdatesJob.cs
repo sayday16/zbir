@@ -8,8 +8,9 @@ public sealed class TelegramUpdatesJob(
     IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
     IConfiguration configuration,
+    JobHeartbeat heartbeat,
     ILogger<TelegramUpdatesJob> logger)
-    : RepeatingJob(scopeFactory, timeProvider, logger, RetryDelay)
+    : RepeatingJob(scopeFactory, timeProvider, heartbeat, logger, RetryDelay)
 {
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(10);
 
@@ -47,6 +48,7 @@ public sealed class TelegramUpdatesJob(
         while (true)
         {
             await reader.ReadAsync(cancellationToken);
+            Beat();
         }
     }
 

@@ -1,6 +1,16 @@
+using System.Text.Json.Serialization;
+
 namespace Zbir.Infrastructure.Monobank;
 
-internal sealed record ClientInfoResponse(IReadOnlyList<JarResponse>? Jars);
+internal sealed record ClientInfoResponse(IReadOnlyList<JarResponse>? Jars, string? WebHookUrl = null);
+
+internal sealed record WebhookRequest([property: JsonPropertyName("webHookUrl")] string WebHookUrl);
+
+internal sealed record WebhookResponse(WebhookDataResponse? Data);
+
+internal sealed record WebhookDataResponse(string? Account, WebhookItemResponse? StatementItem);
+
+internal sealed record WebhookItemResponse(long Amount);
 
 internal sealed record JarResponse
 {

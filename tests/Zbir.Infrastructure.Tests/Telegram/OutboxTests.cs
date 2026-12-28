@@ -143,6 +143,7 @@ public abstract class OutboxTests(PostgresFixture postgres, RabbitMqFixture? rab
     {
         var otherId = TelegramScenario.NewTelegramId();
         await QueueAsync();
+        _scenario.Time.Advance(TimeSpan.FromSeconds(1));
         await _scenario.SaveAsync(CreateMessage(otherId));
         _scenario.Bot.MessageFailures[_playerId] = new ApiRequestException(
             "Too Many Requests",

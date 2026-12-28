@@ -38,6 +38,12 @@ services:
       Telegram__Token: ${TELEGRAM_TOKEN:?Set TELEGRAM_TOKEN in .env}
       Monobank__Token: ${MONOBANK_TOKEN:?Set MONOBANK_TOKEN in .env}
       MiniApp__Url: https://${SITE_DOMAIN:?Set SITE_DOMAIN in .env}
+      Heartbeat__Directory: /tmp/zbir-jobs
+    healthcheck:
+      test: ["CMD-SHELL", "for job in TelegramUpdatesJob OutboxJob; do find /tmp/zbir-jobs/$$job -mmin -5 | grep -q . || exit 1; done"]
+      interval: 30s
+      timeout: 5s
+      start_period: 2m
     mem_limit: 384m
     logging: *logging
 

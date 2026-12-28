@@ -3,10 +3,13 @@ namespace Zbir.Worker;
 public abstract class RepeatingJob(
     IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
+    JobHeartbeat heartbeat,
     ILogger logger,
     TimeSpan interval) : BackgroundService
 {
     protected TimeProvider Time { get; } = timeProvider;
+
+    protected void Beat() => heartbeat.Beat(GetType().Name);
 
     protected abstract Task RunOnceAsync(IServiceProvider services, CancellationToken cancellationToken);
 
@@ -18,6 +21,7 @@ public abstract class RepeatingJob(
             {
                 await using var scope = scopeFactory.CreateAsyncScope();
                 await RunOnceAsync(scope.ServiceProvider, stoppingToken);
+                Beat();
             }
             catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
             {

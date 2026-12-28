@@ -110,6 +110,8 @@ jobs:
         run: tests/deploy-test.sh zbir-api zbir-worker
       - name: Check backup and restore
         run: tests/backup-test.sh zbir-api zbir-worker
+      - name: Check outage messages
+        run: tests/watch-test.sh zbir-api zbir-worker
 
   publish:
     if: github.event_name == 'push'

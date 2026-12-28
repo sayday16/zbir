@@ -11,7 +11,8 @@ if (args is ["monobank", .. var monobankArgs])
     using var commandHost = builder.Build();
     return await MonobankCommand.RunAsync(
         commandHost.Services.GetRequiredService<MonobankClient>(),
-        monobankArgs);
+        monobankArgs,
+        builder.Configuration["MiniApp:Url"]);
 }
 
 builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("Zbir"));
@@ -47,7 +48,9 @@ if (args is ["telegram", .. var telegramArgs])
 }
 
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
-builder.Services.AddHostedService<DatabaseConnectionCheck>();
+builder.Services
+    .AddSingleton<JobHeartbeat>()
+    .AddHostedService<DatabaseConnectionCheck>();
 
 var hasMonobankToken = !string.IsNullOrWhiteSpace(builder.Configuration["Monobank:Token"]);
 

@@ -29,7 +29,7 @@ public sealed class MonobankClient(
 
     public async Task<IReadOnlyList<MonobankJar>> GetJarsAsync(CancellationToken cancellationToken = default)
     {
-        var clientInfo = await GetAsync<ClientInfoResponse>("personal/client-info", cancellationToken);
+        var clientInfo = await GetClientInfoAsync(cancellationToken);
 
         return [.. (clientInfo.Jars ?? []).Select(jar =>
             new MonobankJar(
@@ -39,6 +39,27 @@ public sealed class MonobankClient(
                 jar.Balance,
                 string.IsNullOrWhiteSpace(jar.SendId) ? null : PaymentAddress + jar.SendId))];
     }
+
+    public async Task EnsureWebhookIsFreeAsync(string jarId, CancellationToken cancellationToken = default)
+    {
+        var clientInfo = await GetClientInfoAsync(cancellationToken);
+
+        if ((clientInfo.Jars ?? []).All(jar => jar.Id != jarId))
+        {
+            throw new MonobankException("The jar is not found.");
+        }
+
+        if (!string.IsNullOrEmpty(clientInfo.WebHookUrl))
+        {
+            throw new MonobankException("Another webhook is already set for this token. It is not changed.");
+        }
+    }
+
+    public Task SetWebhookAsync(Uri address, CancellationToken cancellationToken = default) =>
+        SendWebhookAsync(address.AbsoluteUri, cancellationToken);
+
+    public Task RemoveWebhookAsync(CancellationToken cancellationToken = default) =>
+        SendWebhookAsync(string.Empty, cancellationToken);
 
     public IAsyncEnumerable<MonobankTransaction> GetJarStatementAsync(
         string jarId,
@@ -116,7 +137,28 @@ public sealed class MonobankClient(
         }
     }
 
-    private async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken)
+    private Task<ClientInfoResponse> GetClientInfoAsync(CancellationToken cancellationToken) =>
+        GetAsync<ClientInfoResponse>("personal/client-info", cancellationToken);
+
+    private Task<bool> SendWebhookAsync(string address, CancellationToken cancellationToken) =>
+        SendAsync(
+            () => new HttpRequestMessage(HttpMethod.Post, "personal/webhook")
+            {
+                Content = JsonContent.Create(new WebhookRequest(address))
+            },
+            _ => Task.FromResult(true),
+            cancellationToken);
+
+    private Task<T> GetAsync<T>(string path, CancellationToken cancellationToken) =>
+        SendAsync(
+            () => new HttpRequestMessage(HttpMethod.Get, path),
+            response => ReadAsync<T>(response, cancellationToken),
+            cancellationToken);
+
+    private async Task<T> SendAsync<T>(
+        Func<HttpRequestMessage> createRequest,
+        Func<HttpResponseMessage, Task<T>> readAsync,
+        CancellationToken cancellationToken)
     {
         var token = GetToken();
 
@@ -128,14 +170,14 @@ public sealed class MonobankClient(
 
             try
             {
-                using var request = new HttpRequestMessage(HttpMethod.Get, path);
+                using var request = createRequest();
                 request.Headers.Add("X-Token", token);
                 using var response = await httpClient.SendAsync(request, cancellationToken);
                 gate.Pause(MonobankRequestGate.Interval);
 
                 if (response.IsSuccessStatusCode)
                 {
-                    return await ReadAsync<T>(response, cancellationToken);
+                    return await readAsync(response);
                 }
 
                 statusCode = response.StatusCode;
