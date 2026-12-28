@@ -25,7 +25,7 @@ public class GameSchemaTests(PostgresFixture postgres) : IClassFixture<PostgresF
 
         var statistics = await LoadStatisticsAsync(evening.Game.Id, scorer.Id);
 
-        Assert.Equal(new PlayerStatistics(1, 1, 1, 2, TimeSpan.FromMinutes(3), 0), statistics);
+        Assert.Equal(new PlayerStatistics(1, 1, 1, 2, TimeSpan.FromMinutes(3), 0, 1), statistics);
     }
 
     [Fact]
@@ -53,13 +53,13 @@ public class GameSchemaTests(PostgresFixture postgres) : IClassFixture<PostgresF
 
         var time = TimeSpan.FromMinutes(5);
         Assert.Equal(
-            new PlayerStatistics(1, 1, 1, 0, time, 0),
+            new PlayerStatistics(1, 1, 1, 0, time, 0, 1),
             await LoadStatisticsAsync(evening.Game.Id, movedPlayer.Id));
         Assert.Equal(
-            new PlayerStatistics(0, 1, 0, 0, time, 0),
+            new PlayerStatistics(0, 1, 0, 0, time, 0, 1),
             await LoadStatisticsAsync(evening.Game.Id, evening.FirstLineup[1].Id));
         Assert.Equal(
-            new PlayerStatistics(0, 0, 0, 0, TimeSpan.Zero, 0),
+            new PlayerStatistics(0, 0, 0, 0, TimeSpan.Zero, 0, 0),
             await LoadStatisticsAsync(evening.Game.Id, evening.SecondLineup[0].Id));
     }
 
