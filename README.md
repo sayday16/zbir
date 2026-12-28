@@ -80,6 +80,14 @@ flowchart LR
 - A pause stops the match clock, so it is not play time. Goals are blocked until the match continues, substitutions are allowed.
 - Goals and substitutions of the current match are undone one by one, from the last one.
 
+## Statistics rules
+
+- A match counts for a player who was on the field in it. A match in progress does not count.
+- Leaders are ranked by goals, by wins and by the longest streak: how many finished matches in a row the player took part in during one evening. Equal results share a place.
+- A pair is ranked by the share of matches won together, after at least 5 matches in one team in a month, or 10 for all time.
+- A game belongs to the month of its start by Kyiv time.
+- The time of a match without a recorded duration is not guessed. The number of such matches is shown separately.
+
 ## Payment rules
 
 - A payment goes to the balance at once. A game is charged only when attendance is confirmed, 20 UAH by default. If a game is cancelled, the money stays for the next one.
@@ -415,6 +423,7 @@ The API reads the same `Telegram:Token` as the worker. Without it nobody can sig
 | `GET /api/groups` | Member | Own groups |
 | `GET /api/groups/{groupId}/games` | Member | The last 20 games |
 | `GET /api/groups/{groupId}/chat` | Organizer | People in the chat without this bot, and joined members |
+| `GET /api/groups/{groupId}/statistics?month=2027-01` | Member | Players, leaders and pairs of a month by Kyiv time, or of all time without `month` |
 | `PUT /api/groups/{groupId}/format` | Organizer | Sets the usual match format and number of teams |
 | `GET /api/games/{gameId}` | Member | Teams, matches, the next pair and the current recorder |
 | `PUT /api/games/{gameId}/teams` | Organizer | Sets 2 to 4 lineups |
