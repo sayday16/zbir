@@ -440,6 +440,67 @@ h2[class^='team-'] {
   display: block;
 }
 
+.ranking li {
+  justify-content: start;
+}
+
+.ranking .mine {
+  font-weight: 600;
+}
+
+.ranking .place {
+  flex: none;
+  width: 28px;
+  color: var(--hint-color);
+  font-variant-numeric: tabular-nums;
+}
+
+.ranking .name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ranking .value {
+  flex: none;
+  text-align: right;
+}
+
+.ranking small {
+  font-weight: 400;
+}
+
+.numbers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0;
+}
+
+.numbers > div {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.numbers dt {
+  color: var(--hint-color);
+  font-size: 14px;
+}
+
+.numbers dd {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.numbers small {
+  display: block;
+  color: var(--hint-color);
+  font-size: 14px;
+  font-weight: 400;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;

@@ -11,6 +11,8 @@ const DATE_TIME = new Intl.DateTimeFormat('uk-UA', {
   minute: '2-digit'
 });
 
+const MONTH = new Intl.DateTimeFormat('uk-UA', { timeZone: 'UTC', month: 'long' });
+
 const TIME = new Intl.DateTimeFormat('uk-UA', { timeZone: KYIV, hour: '2-digit', minute: '2-digit' });
 
 export function formatDateTime(value: string): string {
@@ -33,7 +35,28 @@ export function parseElapsed(text: string): number | null {
   return parts ? (Number(parts[1]) * 60 + Number(parts[2])) * 1000 : null;
 }
 
-export function shortNames(members: GameMember[]): Map<string, string> {
+export function formatMonth(month: string): string {
+  const name = MONTH.format(new Date(`${month}-01T00:00:00Z`));
+
+  return `${name[0]!.toUpperCase()}${name.slice(1)} ${month.slice(0, 4)}`;
+}
+
+export function formatPlayTime(milliseconds: number): string {
+  const minutes = Math.floor(milliseconds / 60_000);
+  const hours = Math.floor(minutes / 60);
+
+  return hours > 0 ? `${hours} год ${minutes % 60} хв` : `${minutes} хв`;
+}
+
+export function formatShare(part: number, total: number): string {
+  return `${Math.round((part / total) * 100)}%`;
+}
+
+export function formatAverage(sum: number, count: number): string {
+  return (sum / count).toFixed(1).replace('.', ',');
+}
+
+export function shortNames(members: Pick<GameMember, 'id' | 'name'>[]): Map<string, string> {
   const shortened = members.map(member => shorten(member.name));
 
   return new Map(
