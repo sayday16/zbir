@@ -23,5 +23,6 @@ public static class GameErrors
     public const string AlreadyRecording = "already_recording";
     public const string RecordingNotFound = "recording_not_found";
     public const string TooManyActions = "too_many_actions";
+    public const string MonthInvalid = "month_invalid";
     public const string ActionIdReused = "action_id_reused";
 }

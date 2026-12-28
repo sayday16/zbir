@@ -34,9 +34,9 @@ public class SubstitutionTests
         match.Substitute(_evening.Game, Starter, Spare, Minutes(2));
         match.TryFinishByTime(Minutes(7));
 
-        Assert.Equal(new PlayerStatistics(0, 1, 1, 1, Minutes(2), 0), StatisticsOf(match, Starter));
-        Assert.Equal(new PlayerStatistics(0, 1, 1, 0, Minutes(5), 0), StatisticsOf(match, Spare));
-        Assert.Equal(new PlayerStatistics(0, 0, 0, 0, TimeSpan.Zero, 0), StatisticsOf(match, _evening.Player(2, 6).Id));
+        Assert.Equal(new PlayerStatistics(0, 1, 1, 1, Minutes(2), 0, 1), StatisticsOf(match, Starter));
+        Assert.Equal(new PlayerStatistics(0, 1, 1, 0, Minutes(5), 0, 1), StatisticsOf(match, Spare));
+        Assert.Equal(new PlayerStatistics(0, 0, 0, 0, TimeSpan.Zero, 0, 0), StatisticsOf(match, _evening.Player(2, 6).Id));
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public class SubstitutionTests
 
         Assert.Equal(new MatchScore(1, 0), match.Score);
         Assert.Equal(Minutes(2), match.PlayTimeOf(Starter));
-        Assert.Equal(new PlayerStatistics(0, 1, 1, 1, Minutes(2), 0), StatisticsOf(match, guest));
+        Assert.Equal(new PlayerStatistics(0, 1, 1, 1, Minutes(2), 0, 1), StatisticsOf(match, guest));
         Assert.Equal(_evening.Team(3).Id, _evening.Game.Players.Single(player => player.MemberId == guest).TeamId);
     }
 

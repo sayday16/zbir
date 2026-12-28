@@ -6,4 +6,5 @@ public sealed record PlayerStatistics(
     int Wins,
     int Goals,
     TimeSpan KnownPlayTime,
-    int MatchesWithUnknownTime);
+    int MatchesWithUnknownTime,
+    int LongestStreak);
