@@ -24,6 +24,7 @@ public sealed class MonobankWebhookCheckTests : IDisposable
     private readonly HttpClient _bank;
     private readonly MonobankWebhookListener _listener;
     private readonly CancellationTokenSource _stopping = new();
+    private int _connections;
     private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Channel<MonobankWebhookEvent> _received = Channel.CreateUnbounded<MonobankWebhookEvent>();
 
@@ -34,7 +35,10 @@ public sealed class MonobankWebhookCheckTests : IDisposable
         _monobankHttp = new HttpClient(_server) { BaseAddress = new Uri("https://monobank.test/") };
         var address = $"http://localhost:{FindFreePort()}/";
         _listener = new MonobankWebhookListener(address);
-        _bank = new HttpClient { BaseAddress = new Uri(address) };
+        _bank = new HttpClient(new SocketsHttpHandler { ConnectCallback = ConnectAsync })
+        {
+            BaseAddress = new Uri(address)
+        };
     }
 
     [Fact]
@@ -74,6 +78,25 @@ public sealed class MonobankWebhookCheckTests : IDisposable
         await PostAsync(_listener.Path, OperationJson("other", 1));
         Assert.Equal("other", (await _received.Reader.ReadAsync().AsTask().WaitAsync(Timeout)).AccountId);
 
+        await _stopping.CancelAsync();
+        await check.WaitAsync(Timeout);
+    }
+
+    [Fact]
+    public async Task RunAsync_SeveralRequests_KeepsConnection()
+    {
+        _server.RespondWithFile("client-info.json");
+        _server.Respond(string.Empty);
+        _server.Respond(string.Empty);
+        var check = RunAsync();
+        await _started.Task.WaitAsync(Timeout);
+
+        for (var amount = 1; amount <= 5; amount++)
+        {
+            Assert.Equal(HttpStatusCode.OK, await PostAsync(_listener.Path, OperationJson(JarId, amount)));
+        }
+
+        Assert.Equal(1, _connections);
         await _stopping.CancelAsync();
         await check.WaitAsync(Timeout);
     }
@@ -138,6 +161,17 @@ public sealed class MonobankWebhookCheckTests : IDisposable
         }
 
         await check;
+    }
+
+    private async ValueTask<Stream> ConnectAsync(
+        SocketsHttpConnectionContext context,
+        CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref _connections);
+        var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+        await socket.ConnectAsync(context.DnsEndPoint, cancellationToken);
+
+        return new NetworkStream(socket, ownsSocket: true);
     }
 
     private async Task<HttpStatusCode> PostAsync(string path, string body)
