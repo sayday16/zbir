@@ -2,7 +2,7 @@
 
 Zbir helps a futsal group collect money for games and keep match statistics. Players use it through a Telegram bot and a Telegram Mini App that records matches live.
 
-The project is in progress. It has the skeleton (the solution, the database, containers and CI), a read-only monobank client, the domain model with its tables, payments (game charges, statement import and payer matching), a Telegram bot that registers players, posts the weekly poll, shows debts and reminds about them, and the Mini App for teams, attendance and live match recording. Unclear payments are reviewed with buttons in the bot, the rest is managed with worker commands.
+The project is in progress. It has the skeleton (the solution, the database, containers and CI), a read-only monobank client, the domain model with its tables, payments (game charges, statement import and payer matching), a Telegram bot that registers players, posts the weekly poll, shows debts and reminds about them, and the Mini App for teams, attendance, live match recording and statistics. Unclear payments are reviewed with buttons in the bot, the rest is managed with worker commands.
 
 ## Architecture
 
@@ -87,6 +87,7 @@ flowchart LR
 - A pair is ranked by the share of matches won together, after at least 5 matches in one team in a month, or 10 for all time.
 - A game belongs to the month of its start by Kyiv time.
 - The time of a match without a recorded duration is not guessed. The number of such matches is shown separately.
+- In the Mini App the "Статистика" button next to the group name opens own numbers, leaders and pairs for all time or for a month.
 
 ## Payment rules
 
