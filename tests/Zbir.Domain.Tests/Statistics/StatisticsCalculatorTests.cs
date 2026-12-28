@@ -77,9 +77,9 @@ public class StatisticsCalculatorTests
         var player = _evening.Player(1).Id;
         Record(4, duration: null);
         Record(1, duration: null, player);
-        RecordWithout(3, player);
         Record(5, duration: null);
         Record(2, duration: null);
+        RecordWithout(3, player);
         Record(6, duration: null);
 
         Assert.Equal(3, StatisticsOf(player).LongestStreak);
