@@ -88,6 +88,14 @@ jobs:
         run: |
           docker compose config --format json \
             | jq -e '[.services | to_entries[] | select(.value.ports) | .key] == ["caddy"]'
+      - name: Check that Caddy listens on all addresses
+        run: |
+          docker compose config --format json \
+            | jq -e '[.services.caddy.ports[] | [.host_ip, .published, .target, .protocol]] == [[null, "80", 80, "tcp"], [null, "443", 443, "tcp"], [null, "443", 443, "udp"]]'
+      - name: Use only 127.0.0.1 in the next checks
+        run: |
+          sed -i "s|^COMPOSE_FILE=.*|&:tests/compose.loopback.yaml|" .env
+          docker compose config --format json | jq -e '[.services.caddy.ports[].host_ip] | unique == ["127.0.0.1"]'
       - name: Build images
         run: |
           docker build --target api --tag zbir-api --tag ghcr.io/sayday16/zbir-api:test .
