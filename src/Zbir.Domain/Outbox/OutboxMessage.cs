@@ -1,5 +1,7 @@
+using Zbir.Domain.Games;
 using Zbir.Domain.Reminders;
 using Zbir.Domain.Statistics;
+using Zbir.Domain.Voting;
 
 namespace Zbir.Domain.Outbox;
 
@@ -54,6 +56,8 @@ public sealed class OutboxMessage
 
     public DateOnly? StatisticsMonth { get; private set; }
 
+    public Guid? GameId { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset ExpiresAt { get; private set; }
@@ -79,7 +83,7 @@ public sealed class OutboxMessage
         DateTimeOffset? expiresAt = null,
         params OutboxButton[] buttons)
     {
-        if (kind is OutboxKind.Reminder or OutboxKind.MonthlyTop)
+        if (kind is OutboxKind.Reminder or OutboxKind.MonthlyTop || IsAboutVoting(kind))
         {
             throw new ArgumentException("This kind of message has its own way to be created.", nameof(kind));
         }
@@ -118,6 +122,27 @@ public sealed class OutboxMessage
     {
         var message = Build(groupId, OutboxKind.MonthlyTop, chatId, text, createdAt, MonthlyTop.GetEnd(month));
         message.StatisticsMonth = new DateOnly(month.Year, month.Month, 1);
+
+        return message;
+    }
+
+    public static OutboxMessage CreateForVoting(
+        Game game,
+        OutboxKind kind,
+        long chatId,
+        string text,
+        DateTimeOffset createdAt)
+    {
+        if (!IsAboutVoting(kind))
+        {
+            throw new ArgumentException("This kind of message is not about voting.", nameof(kind));
+        }
+
+        var expiresAt = kind == OutboxKind.VotingOpened
+            ? PlayerVoting.GetEnd(game.StartsAt)
+            : PlayerVoting.GetResultEnd(game.StartsAt);
+        var message = Build(game.GroupId, kind, chatId, text, createdAt, expiresAt);
+        message.GameId = game.Id;
 
         return message;
     }
@@ -201,6 +226,9 @@ public sealed class OutboxMessage
         EnsureStatus(OutboxStatus.Waiting);
         Finish(OutboxStatus.Cancelled, now, Reason);
     }
+
+    private static bool IsAboutVoting(OutboxKind kind) =>
+        kind is OutboxKind.VotingOpened or OutboxKind.VotingResult;
 
     private static OutboxMessage Build(
         Guid groupId,
