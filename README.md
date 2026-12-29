@@ -2,7 +2,7 @@
 
 Zbir helps a futsal group collect money for games and keep match statistics. Players use it through a Telegram bot and a Telegram Mini App that records matches live.
 
-The project is in progress. It has the skeleton (the solution, the database, containers and CI), a read-only monobank client, the domain model with its tables, payments (game charges, statement import and payer matching), a Telegram bot that registers players, posts the weekly poll, shows debts and reminds about them, and the Mini App for teams, attendance, live match recording and statistics. Unclear payments are reviewed with buttons in the bot, the rest is managed with worker commands.
+The project is in progress. It has the skeleton (the solution, the database, containers and CI), a read-only monobank client, the domain model with its tables, payments (game charges, statement import and payer matching), a Telegram bot that registers players, posts the weekly poll and the monthly leaders, shows debts and reminds about them, and the Mini App for teams, attendance, live match recording and statistics. Unclear payments are reviewed with buttons in the bot, the rest is managed with worker commands.
 
 ## Architecture
 
@@ -89,6 +89,14 @@ flowchart LR
 - The time of a match without a recorded duration is not guessed. The number of such matches is shown separately.
 - In the Mini App the "Статистика" button next to the group name opens own numbers, leaders and pairs for all time or for a month.
 
+### Monthly message
+
+- On the 1st at 12:00 Kyiv time the bot writes the top 3 by goals and by wins for the previous month to the group chat. It is on for every connected group.
+- Players with the same result share one line, and the next places are skipped. Everyone who shares the third place is shown, so a line can have more than one name.
+- If the month has no finished matches, the bot writes nothing.
+- If the worker was off at 12:00, it sends the message later the same day, until 21:00. After that the month is skipped.
+- The database allows one message per group and month, so a restart cannot repeat it. If the result of sending is unknown, it is not repeated either. A match corrected after the message changes the Mini App, not the message.
+
 ## Payment rules
 
 - A payment goes to the balance at once. A game is charged only when attendance is confirmed, 20 UAH by default. If a game is cancelled, the money stays for the next one.
@@ -116,8 +124,9 @@ flowchart LR
 ## Outbox rules
 
 - A message that was certainly not delivered is sent again after 1, 5 and 15 minutes, then every 30 minutes. If Telegram asks to wait longer, all messages wait.
-- Reminders and requests to review payments stop at 21:00 Kyiv time, other messages stop after 24 hours.
+- Reminders, requests to review payments and the monthly message stop at 21:00 Kyiv time, other messages stop after 24 hours.
 - If the person blocked the bot, the message is not repeated.
+- If the group chat became a supergroup, the message is sent to the new chat.
 - Messages stay in the `OutboxMessages` table with the status and the reason. The worker also writes failures to its log.
 
 | Status | Meaning |
@@ -381,7 +390,7 @@ Turn on a backup every night, at 01:30 by the server clock:
 
 The last 14 nightly copies are kept. `./deploy.sh` also saves a copy before every change of version, and `restore` saves the current data first. The copy is restored into a separate database and replaces the current one only when everything succeeded.
 
-An old copy does not know which messages were sent after it. So after a restore unfinished messages are not repeated, reminders that were due today are skipped, and the bot asks the organizer about the poll.
+An old copy does not know which messages were sent after it. So after a restore unfinished messages are not repeated, reminders and the monthly message that were due today are skipped, and the bot asks the organizer about the poll.
 
 The copies contain names, debts and Telegram ids, so keep them private. Download them to your computer regularly, because a copy on the same server does not help if the server is lost:
 

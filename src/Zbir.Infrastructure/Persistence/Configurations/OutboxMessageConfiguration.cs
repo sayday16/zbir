@@ -17,10 +17,14 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
                 "CK_OutboxMessages_Reminder",
                 "(\"Kind\" = 1) = (\"ReminderMemberId\" IS NOT NULL)"
                 + " AND (\"ReminderMemberId\" IS NULL) = (\"ReminderDate\" IS NULL)");
+            table.HasCheckConstraint(
+                "CK_OutboxMessages_MonthlyTop",
+                "(\"Kind\" = 8) = (\"StatisticsMonth\" IS NOT NULL)");
         });
         builder.Property(message => message.Id).ValueGeneratedNever();
         builder.Property(message => message.Reason).HasMaxLength(OutboxMessage.ReasonMaxLength);
         builder.HasIndex(message => new { message.Status, message.NextAttemptAt });
+        builder.HasIndex(message => new { message.GroupId, message.StatisticsMonth }).IsUnique();
         builder.OwnsMany(message => message.Buttons, buttons => buttons.ToJson());
 
         builder.HasOne<Group>()

@@ -1,4 +1,5 @@
 using Zbir.Domain.Reminders;
+using Zbir.Domain.Statistics;
 
 namespace Zbir.Domain.Outbox;
 
@@ -51,6 +52,8 @@ public sealed class OutboxMessage
 
     public DateOnly? ReminderDate { get; private set; }
 
+    public DateOnly? StatisticsMonth { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset ExpiresAt { get; private set; }
@@ -76,9 +79,9 @@ public sealed class OutboxMessage
         DateTimeOffset? expiresAt = null,
         params OutboxButton[] buttons)
     {
-        if (kind == OutboxKind.Reminder)
+        if (kind is OutboxKind.Reminder or OutboxKind.MonthlyTop)
         {
-            throw new ArgumentException("A reminder message is created from a reminder.", nameof(kind));
+            throw new ArgumentException("This kind of message has its own way to be created.", nameof(kind));
         }
 
         var message = Build(groupId, kind, chatId, text, createdAt, expiresAt ?? createdAt + Lifetime);
@@ -106,6 +109,19 @@ public sealed class OutboxMessage
         return message;
     }
 
+    public static OutboxMessage CreateForMonth(
+        Guid groupId,
+        long chatId,
+        string text,
+        DateOnly month,
+        DateTimeOffset createdAt)
+    {
+        var message = Build(groupId, OutboxKind.MonthlyTop, chatId, text, createdAt, MonthlyTop.GetEnd(month));
+        message.StatisticsMonth = new DateOnly(month.Year, month.Month, 1);
+
+        return message;
+    }
+
     public void StartAttempt(DateTimeOffset now)
     {
         EnsureStatus(OutboxStatus.Waiting);
@@ -125,6 +141,12 @@ public sealed class OutboxMessage
         EnsureStatus(OutboxStatus.Waiting);
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
         Text = text;
+    }
+
+    public void MoveChat(long newChatId)
+    {
+        EnsureStatus(OutboxStatus.Waiting);
+        ChatId = newChatId;
     }
 
     public void ConfirmSent(DateTimeOffset now)

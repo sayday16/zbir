@@ -515,6 +515,9 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ReminderMemberId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateOnly?>("StatisticsMonth")
+                        .HasColumnType("date");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -524,6 +527,9 @@ namespace Zbir.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("GroupId", "StatisticsMonth")
+                        .IsUnique();
+
                     b.HasIndex("Status", "NextAttemptAt");
 
                     b.HasIndex("GroupId", "ReminderMemberId", "ReminderDate")
@@ -531,6 +537,8 @@ namespace Zbir.Infrastructure.Persistence.Migrations
 
                     b.ToTable("OutboxMessages", null, t =>
                         {
+                            t.HasCheckConstraint("CK_OutboxMessages_MonthlyTop", "(\"Kind\" = 8) = (\"StatisticsMonth\" IS NOT NULL)");
+
                             t.HasCheckConstraint("CK_OutboxMessages_Reminder", "(\"Kind\" = 1) = (\"ReminderMemberId\" IS NOT NULL) AND (\"ReminderMemberId\" IS NULL) = (\"ReminderDate\" IS NULL)");
 
                             t.HasCheckConstraint("CK_OutboxMessages_Status", "\"Status\" BETWEEN 1 AND 7");

@@ -2,6 +2,7 @@ using System.Data;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Zbir.Domain;
+using Zbir.Domain.Games;
 using Zbir.Domain.Statistics;
 using Zbir.Infrastructure.Games;
 using Zbir.Infrastructure.Persistence;
@@ -26,34 +27,7 @@ public sealed class StatisticsService(ZbirDbContext dbContext)
             .Select(member => (Guid?)member.Id)
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new GameException(GameErrorKind.NotFound, GameErrors.NotFound);
-        var (from, to) = GetPeriod(month);
-        var members = await dbContext.Members.AsNoTracking()
-            .Where(member => member.GroupId == groupId)
-            .OrderBy(member => member.DisplayName)
-            .ThenBy(member => member.Id)
-            .ToListAsync(cancellationToken);
-        var periodGames = dbContext.Games.Where(
-            game => game.GroupId == groupId && game.StartsAt >= from && game.StartsAt < to);
-        var games = await periodGames.AsNoTracking()
-            .Include(game => game.Attendances)
-            .ToListAsync(cancellationToken);
-        var matches = await dbContext.Matches.AsNoTracking()
-            .Include(match => match.Players)
-            .Include(match => match.Goals)
-            .Include(match => match.Substitutions)
-            .Where(match => match.GroupId == groupId
-                && match.IsFinished
-                && periodGames.Any(game => game.Id == match.GameId))
-            .OrderBy(match => match.Id)
-            .AsSplitQuery()
-            .ToListAsync(cancellationToken);
-        PlayerRow[] players =
-        [
-            .. members.Select(member => GetPlayer(
-                member.Id,
-                member.DisplayName,
-                StatisticsCalculator.Calculate(member.Id, games, matches)))
-        ];
+        var (players, matches) = await LoadAsync(groupId, ParseMonth(month), cancellationToken);
         var minPairMatches = month is null ? PlayerPair.MinMatchesOverall : PlayerPair.MinMatchesInMonth;
 
         return new GroupStatistics(
@@ -83,6 +57,59 @@ public sealed class StatisticsService(ZbirDbContext dbContext)
             ]);
     }
 
+    public async Task<MonthLeaders> GetMonthLeadersAsync(
+        Guid groupId,
+        DateOnly month,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(
+            IsolationLevel.RepeatableRead,
+            cancellationToken);
+        var (players, _) = await LoadAsync(groupId, month, cancellationToken);
+
+        return new MonthLeaders(
+            players,
+            GetLeaders(players, player => player.Goals),
+            GetLeaders(players, player => player.Wins));
+    }
+
+    private async Task<(IReadOnlyList<PlayerRow> Players, IReadOnlyCollection<Match> Matches)> LoadAsync(
+        Guid groupId,
+        DateOnly? month,
+        CancellationToken cancellationToken)
+    {
+        var (from, to) = GetPeriod(month);
+        var members = await dbContext.Members.AsNoTracking()
+            .Where(member => member.GroupId == groupId)
+            .OrderBy(member => member.DisplayName)
+            .ThenBy(member => member.Id)
+            .ToListAsync(cancellationToken);
+        var periodGames = dbContext.Games.Where(
+            game => game.GroupId == groupId && game.StartsAt >= from && game.StartsAt < to);
+        var games = await periodGames.AsNoTracking()
+            .Include(game => game.Attendances)
+            .ToListAsync(cancellationToken);
+        var matches = await dbContext.Matches.AsNoTracking()
+            .Include(match => match.Players)
+            .Include(match => match.Goals)
+            .Include(match => match.Substitutions)
+            .Where(match => match.GroupId == groupId
+                && match.IsFinished
+                && periodGames.Any(game => game.Id == match.GameId))
+            .OrderBy(match => match.Id)
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+        PlayerRow[] players =
+        [
+            .. members.Select(member => GetPlayer(
+                member.Id,
+                member.DisplayName,
+                StatisticsCalculator.Calculate(member.Id, games, matches)))
+        ];
+
+        return (players, matches);
+    }
+
     private async Task<IReadOnlyList<string>> GetMonthsAsync(Guid groupId, CancellationToken cancellationToken)
     {
         var starts = await dbContext.Games
@@ -101,14 +128,14 @@ public sealed class StatisticsService(ZbirDbContext dbContext)
         ];
     }
 
-    private static (DateTimeOffset From, DateTimeOffset To) GetPeriod(string? month)
+    private static DateOnly? ParseMonth(string? month)
     {
         if (month is null)
         {
-            return (DateTimeOffset.MinValue, DateTimeOffset.MaxValue);
+            return null;
         }
 
-        if (!DateTime.TryParseExact(
+        if (!DateOnly.TryParseExact(
                 month,
                 MonthFormat,
                 CultureInfo.InvariantCulture,
@@ -119,7 +146,19 @@ public sealed class StatisticsService(ZbirDbContext dbContext)
             throw new GameException(GameErrorKind.Invalid, GameErrors.MonthInvalid);
         }
 
-        return (KyivTime.FromLocal(start), KyivTime.FromLocal(start.AddMonths(1)));
+        return start;
+    }
+
+    private static (DateTimeOffset From, DateTimeOffset To) GetPeriod(DateOnly? month)
+    {
+        if (month is not { } start)
+        {
+            return (DateTimeOffset.MinValue, DateTimeOffset.MaxValue);
+        }
+
+        return (
+            KyivTime.FromLocal(start.ToDateTime(TimeOnly.MinValue)),
+            KyivTime.FromLocal(start.AddMonths(1).ToDateTime(TimeOnly.MinValue)));
     }
 
     private static PlayerRow GetPlayer(Guid memberId, string displayName, PlayerStatistics statistics) => new(

@@ -176,6 +176,11 @@ public sealed class OutboxSender(
                 cancellationToken: cancellationToken);
             message.ConfirmSent(timeProvider.GetUtcNow());
         }
+        catch (RequestException exception) when (DeliveryFailure.FindNewChat(exception) is { } newChatId)
+        {
+            message.RetryLater(timeProvider.GetUtcNow(), exception.Message);
+            message.MoveChat(newChatId);
+        }
         catch (RequestException exception) when (DeliveryFailure.IsRecipientUnavailable(exception))
         {
             message.Reject(timeProvider.GetUtcNow(), exception.Message);

@@ -21,6 +21,9 @@ internal static class DeliveryFailure
             ? TimeSpan.FromSeconds(seconds)
             : null;
 
+    public static long? FindNewChat(RequestException exception) =>
+        (exception as ApiRequestException)?.Parameters?.MigrateToChatId;
+
     public static bool IsRecipientUnavailable(RequestException exception) =>
         exception is ApiRequestException { ErrorCode: 400 or 403 };
 }

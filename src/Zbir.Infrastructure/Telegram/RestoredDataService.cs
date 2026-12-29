@@ -8,12 +8,14 @@ namespace Zbir.Infrastructure.Telegram;
 public sealed class RestoredDataService(
     ZbirDbContext dbContext,
     PollService polls,
+    MonthlyTopService monthlyTop,
     TimeProvider timeProvider)
 {
     private const string Restored = "The database was restored from a backup.";
 
     public async Task AssumeEverythingSentAsync(CancellationToken cancellationToken)
     {
+        await monthlyTop.QueueDueAsync(cancellationToken);
         var now = timeProvider.GetUtcNow();
         await CloseMessagesAsync(now, cancellationToken);
 
