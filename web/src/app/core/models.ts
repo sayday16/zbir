@@ -120,6 +120,16 @@ export interface Recording {
   mySessionId: string | null;
 }
 
+export interface Voting {
+  phase: 'waiting' | 'open' | 'finished';
+  startsAt: string;
+  endsAt: string;
+  voterCount: number;
+  myCandidateId: string | null;
+  winnerIds: string[];
+  winnerVotes: number;
+}
+
 export interface GameState {
   id: string;
   groupId: string;
@@ -137,6 +147,7 @@ export interface GameState {
   canRecord: boolean;
   lateActionCount: number;
   previousLineups: string[][];
+  voting?: Voting;
 }
 
 export type RecorderAction =

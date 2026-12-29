@@ -80,14 +80,15 @@ button:disabled {
   outline-offset: 2px;
 }
 
-input[type='checkbox'] {
+input[type='checkbox'],
+input[type='radio'] {
   width: 24px;
   min-height: 24px;
   margin: 0;
   accent-color: var(--button-color);
 }
 
-input:not([type='checkbox']) {
+input:not([type='checkbox'], [type='radio']) {
   width: 96px;
 }
 
@@ -118,6 +119,7 @@ app-record-tab,
 app-teams-tab,
 app-attendance-tab,
 app-matches-tab,
+app-player-tab,
 app-match-editor,
 app-format-editor {
   display: grid;
@@ -187,6 +189,12 @@ app-screen-lock {
 .pill.warning {
   color: var(--text-color);
   font-weight: 600;
+}
+
+.winner {
+  font-size: 24px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .hint,

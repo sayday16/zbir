@@ -23,6 +23,10 @@ const TEXTS: Record<string, string> = {
   already_recording: 'Запис уже веде інша людина.',
   recording_not_found: 'Запис не знайдено.',
   month_invalid: 'Такого місяця немає.',
+  voting_closed: 'Голосування зараз закрите.',
+  voter_absent: 'Голосують лише ті, чию присутність підтвердив організатор.',
+  candidate_absent: 'Голосувати можна лише за того, хто прийшов.',
+  self_vote: 'За себе голосувати не можна.',
   action_id_reused: 'Номер дії вже використано.'
 };
 
