@@ -100,6 +100,10 @@ jobs:
         run: |
           docker build --target api --tag zbir-api --tag ghcr.io/sayday16/zbir-api:test .
           docker build --target worker --tag zbir-worker --tag ghcr.io/sayday16/zbir-worker:test .
+      - name: Keep 127.0.0.2:443 taken like the runner proxy does
+        run: |
+          sudo python3 -m http.server 443 --bind 127.0.0.2 --directory "$(mktemp -d)" > /dev/null 2>&1 &
+          timeout 20 bash -c 'until sudo ss -Htln "sport = :443" | grep -qF 127.0.0.2:443; do sleep 0.2; done'
       - name: Show who uses the public ports
         run: sudo ss -Htanup "( sport = :80 or sport = :443 )"
       - run: docker compose up -d caddy
