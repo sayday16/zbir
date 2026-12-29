@@ -88,10 +88,22 @@ jobs:
         run: |
           docker compose config --format json \
             | jq -e '[.services | to_entries[] | select(.value.ports) | .key] == ["caddy"]'
+      - name: Check that Caddy listens on all addresses
+        run: |
+          docker compose config --format json \
+            | jq -e '[.services.caddy.ports[] | [.host_ip, .published, .target, .protocol]] == [[null, "80", 80, "tcp"], [null, "443", 443, "tcp"], [null, "443", 443, "udp"]]'
+      - name: Use only 127.0.0.1 in the next checks
+        run: |
+          sed -i "s|^COMPOSE_FILE=.*|&:tests/compose.loopback.yaml|" .env
+          docker compose config --format json | jq -e '[.services.caddy.ports[].host_ip] | unique == ["127.0.0.1"]'
       - name: Build images
         run: |
           docker build --target api --tag zbir-api --tag ghcr.io/sayday16/zbir-api:test .
           docker build --target worker --tag zbir-worker --tag ghcr.io/sayday16/zbir-worker:test .
+      - name: Keep 127.0.0.2:443 taken like the runner proxy does
+        run: |
+          sudo python3 -m http.server 443 --bind 127.0.0.2 --directory "$(mktemp -d)" > /dev/null 2>&1 &
+          timeout 20 bash -c 'until sudo ss -Htln "sport = :443" | grep -qF 127.0.0.2:443; do sleep 0.2; done'
       - name: Show who uses the public ports
         run: sudo ss -Htanup "( sport = :80 or sport = :443 )"
       - run: docker compose up -d caddy

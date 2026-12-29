@@ -56,6 +56,7 @@ git clone --quiet "$work/origin" "$work/server"
 cd "$work/server"
 
 sed \
+  -e "s|^COMPOSE_FILE=.*|&:tests/compose.loopback.yaml|" \
   -e "s/^SITE_DOMAIN=.*/SITE_DOMAIN=localhost/" \
   -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" \
   -e "s/^RABBITMQ_PASSWORD=.*/RABBITMQ_PASSWORD=$(openssl rand -hex 16)/" \

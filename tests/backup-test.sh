@@ -50,6 +50,7 @@ cd "$work"
 docker tag "$source_api" "ghcr.io/sayday16/zbir-api:$version"
 docker tag "$source_worker" "ghcr.io/sayday16/zbir-worker:$version"
 sed \
+  -e "s|^COMPOSE_FILE=.*|&:tests/compose.loopback.yaml|" \
   -e "s/^ZBIR_VERSION=.*/ZBIR_VERSION=$version/" \
   -e "s/^SITE_DOMAIN=.*/SITE_DOMAIN=localhost/" \
   -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" \
