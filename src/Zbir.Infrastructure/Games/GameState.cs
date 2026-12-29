@@ -1,3 +1,5 @@
+using Zbir.Infrastructure.Voting;
+
 namespace Zbir.Infrastructure.Games;
 
 public sealed record GameState(
@@ -16,7 +18,8 @@ public sealed record GameState(
     RecordingState? Recording,
     bool CanRecord,
     int LateActionCount,
-    IReadOnlyList<IReadOnlyList<Guid>> PreviousLineups);
+    IReadOnlyList<IReadOnlyList<Guid>> PreviousLineups,
+    VotingState Voting);
 
 public sealed record GameMemberState(Guid Id, string Name, bool? WillCome, bool HasAttended, bool CanRecord);
 

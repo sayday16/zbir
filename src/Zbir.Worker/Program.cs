@@ -64,6 +64,7 @@ if (hasTelegramToken)
         .AddHostedService<GamePollsJob>()
         .AddHostedService<RemindersJob>()
         .AddHostedService<MonthlyTopJob>()
+        .AddHostedService<VotingMessagesJob>()
         .AddHostedService<OutboxJob>();
 }
 

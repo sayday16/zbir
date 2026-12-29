@@ -9,6 +9,7 @@ public sealed class RestoredDataService(
     ZbirDbContext dbContext,
     PollService polls,
     MonthlyTopService monthlyTop,
+    VotingMessageService votingMessages,
     TimeProvider timeProvider)
 {
     private const string Restored = "The database was restored from a backup.";
@@ -16,6 +17,7 @@ public sealed class RestoredDataService(
     public async Task AssumeEverythingSentAsync(CancellationToken cancellationToken)
     {
         await monthlyTop.QueueDueAsync(cancellationToken);
+        await votingMessages.QueueDueAsync(cancellationToken);
         var now = timeProvider.GetUtcNow();
         await CloseMessagesAsync(now, cancellationToken);
 

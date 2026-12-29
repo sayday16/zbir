@@ -25,6 +25,7 @@ public class GroupIsolationTests(ApiFixture api)
                 (HttpMethod.Put, "/teams", new { lineups }),
                 (HttpMethod.Post, "/attendance", new { memberIds = lineups[0] }),
                 (HttpMethod.Delete, $"/attendance/{players[0].Id}", null),
+                (HttpMethod.Put, "/player-vote", new { candidateId = players[0].Id }),
                 (HttpMethod.Post, "/matches", new PlayedMatchInput(Guid.NewGuid(), id, id, report)),
                 (HttpMethod.Put, $"/matches/{Guid.NewGuid()}", report),
                 (HttpMethod.Post, "/recording", new { takesOver = true }),

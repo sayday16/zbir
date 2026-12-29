@@ -4,10 +4,14 @@ using Zbir.Domain.Games;
 using Zbir.Domain.Groups;
 using Zbir.Domain.Recording;
 using Zbir.Infrastructure.Persistence;
+using Zbir.Infrastructure.Voting;
 
 namespace Zbir.Infrastructure.Games;
 
-public sealed class GameStateService(ZbirDbContext dbContext, TimeProvider timeProvider)
+public sealed class GameStateService(
+    ZbirDbContext dbContext,
+    PlayerVoteService votes,
+    TimeProvider timeProvider)
 {
     public async Task<GameState> GetAsync(GameCaller caller, CancellationToken cancellationToken)
     {
@@ -37,7 +41,8 @@ public sealed class GameStateService(ZbirDbContext dbContext, TimeProvider timeP
             await GetRecordingAsync(caller, cancellationToken),
             RecorderEligibility.CanRecord(me, group, game, matches),
             caller.IsOrganizer ? await CountLateActionsAsync(caller, cancellationToken) : 0,
-            await GetPreviousLineupsAsync(game, cancellationToken));
+            await GetPreviousLineupsAsync(game, cancellationToken),
+            await votes.GetStateAsync(game, caller.MemberId, cancellationToken));
     }
 
     private async Task<RecordingState?> GetRecordingAsync(
