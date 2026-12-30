@@ -189,6 +189,10 @@ export interface ActionsResponse {
   state: GameState;
 }
 
+export interface TeamProposal {
+  lineups: string[][];
+}
+
 export interface LateAction {
   memberId: string;
   receivedAt: string;
