@@ -125,9 +125,16 @@ jobs:
       - name: Check outage messages
         run: tests/watch-test.sh zbir-api zbir-worker
 
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: tests/render-test.sh
+
   publish:
     if: github.event_name == 'push'
-    needs: [test, web, compose, server]
+    needs: [test, web, compose, server, render]
     permissions:
       contents: read
       packages: write

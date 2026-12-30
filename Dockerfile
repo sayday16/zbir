@@ -17,15 +17,15 @@ RUN npm ci
 COPY web .
 RUN npm run build -- --output-path=/out/web
 
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS worker
+WORKDIR /app
+COPY --from=build /out/worker .
+USER $APP_UID
+ENTRYPOINT ["dotnet", "Zbir.Worker.dll"]
+
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS api
 WORKDIR /app
 COPY --from=build /out/api .
 COPY --from=web /out/web/browser wwwroot
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Zbir.Api.dll"]
-
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS worker
-WORKDIR /app
-COPY --from=build /out/worker .
-USER $APP_UID
-ENTRYPOINT ["dotnet", "Zbir.Worker.dll"]
