@@ -69,6 +69,8 @@ internal sealed class FakeBot : ITelegramBotClient
 
     public IReadOnlyList<GetUpdatesRequest> UpdateRequests => [.. _requests.OfType<GetUpdatesRequest>()];
 
+    public IReadOnlyList<SetWebhookRequest> Webhooks => [.. _requests.OfType<SetWebhookRequest>()];
+
     public string LastPollIdIn(long chatId) => _pollIds[chatId];
 
     public IReadOnlyList<SendPollRequest> PollsIn(long chatId) =>
@@ -95,7 +97,8 @@ internal sealed class FakeBot : ITelegramBotClient
             SendMessageRequest when MessageFailure is not null => throw MessageFailure,
             SendMessageRequest message when FindFailure(message) is { } failure => throw failure,
             SendMessageRequest or EditMessageTextRequest => new Message(),
-            AnswerCallbackQueryRequest => true,
+            AnswerCallbackQueryRequest or SetMyCommandsRequest or SetChatMenuButtonRequest => true,
+            SetWebhookRequest or DeleteWebhookRequest => true,
             GetChatMemberCountRequest when ChatFailure is not null => throw ChatFailure,
             GetChatMemberCountRequest => ChatPeople,
             _ => throw new NotSupportedException(request.GetType().Name)

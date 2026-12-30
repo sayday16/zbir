@@ -914,6 +914,21 @@ namespace Zbir.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Zbir.Infrastructure.Telegram.HandledUpdate", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("HandledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HandledAt");
+
+                    b.ToTable("HandledUpdates", (string)null);
+                });
+
             modelBuilder.Entity("Zbir.Domain.Games.Attendance", b =>
                 {
                     b.HasOne("Zbir.Domain.Games.Game", null)
