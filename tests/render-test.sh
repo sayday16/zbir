@@ -31,13 +31,15 @@ check() {
   echo "ok: $1"
 }
 
-wait_until_live() {
-  local started=$SECONDS
-  until [ "$(status "$address/live")" = 200 ]; do
-    [ $((SECONDS - started)) -lt "$longest_start" ] || fail "The app did not start in $longest_start seconds."
-    sleep 1
+wait_until_started() {
+  local started=$SECONDS path
+  for path in live health; do
+    until [ "$(status "$address/$path")" = 200 ]; do
+      [ $((SECONDS - started)) -lt "$longest_start" ] || fail "The app did not start in $longest_start seconds."
+      sleep 1
+    done
+    echo "ok: $1: /$path answers after $((SECONDS - started)) s"
   done
-  echo "ok: $1 took $((SECONDS - started)) s"
 }
 
 memory_mb() {
@@ -65,12 +67,11 @@ docker run --detach --name "$name-app" --network "$name" \
   --env RENDER_EXTERNAL_URL=https://zbir.test --env "Wake__Key=$key" \
   --env "ConnectionStrings__Zbir=postgresql://zbir:$password@$name-db/zbir?sslmode=disable" \
   "$image" > /dev/null
-wait_until_live "first start with migrations"
+wait_until_started "first start with migrations"
 
 docker restart "$name-app" > /dev/null
-wait_until_live "start after sleep"
+wait_until_started "start after sleep"
 
-check "database" 200 "$(status "$address/health")"
 check "Mini App page" 200 "$(status "$address/")"
 check "wake without the key" 401 "$(status "$address/wake")"
 check "wake with the key" 200 "$(status --header "X-Wake-Key: $key" "$address/wake")"
