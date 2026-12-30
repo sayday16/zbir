@@ -333,7 +333,7 @@ Saved actions belong to the address, so keep the same one during a game. An open
 
 ## Run on Render and Neon
 
-This way is free and needs no server. `render.yaml` describes one web service on [Render](https://render.com/), and the database is on [Neon](https://neon.com/). The free service sleeps after 15 minutes without requests, so the first answer after a pause takes longer. Nothing is lost during sleep: Telegram repeats updates, and missed messages are sent after waking up.
+This way is free and needs no server. `render.yaml` describes one web service on [Render](https://render.com/), and the database is on [Neon](https://neon.com/). The free service sleeps after 15 minutes without requests, and requests from Telegram do not wake it: Render answers them with 502. A timer therefore keeps it awake from 8:00 to midnight. At night the bot is silent. Telegram keeps the updates and delivers them after the service wakes up in the morning.
 
 The API does the work of the worker here, without RabbitMQ. Never run a worker with the same bot token at the same time: it removes the webhook and takes the updates.
 
@@ -347,12 +347,12 @@ The API does the work of the worker here, without RabbitMQ. Never run a worker w
 
 5. Create two jobs on [cron-job.org](https://cron-job.org/), both with the time zone Europe/Kyiv:
 
-   | Job | Address | When | Header |
+   | Job | Address | Crontab | Header |
    | --- | --- | --- | --- |
-   | Wake up and work | `/wake` | Every day, 8:00 to 22:59, at minutes 58 and 1 | `X-Wake-Key` with the value of `Wake__Key` from the Render settings |
-   | Stay awake during the game | `/live` | On the day of the game, 19:30 to 23:50, every 10 minutes | None |
+   | Stay awake | `/live` | `*/10 8-23 * * *` | None |
+   | Run due work | `/wake` | `1 8-23 * * *` | `X-Wake-Key` with the value of `Wake__Key` from the Render settings |
 
-   Minute 58 wakes the app, and minute 1 runs what is due, so a poll planned for 15:00 is sent at 15:01. The first request of a pair may fail with a timeout while the app starts, and this is normal. Plan the poll, the game and reminders on the hour.
+   `/live` does not use the database, so the database can sleep. `/wake` runs what is due, so a poll planned for 15:00 is sent at 15:01. Plan the poll, the game and reminders on the hour, from 8:00 to 23:00.
 
 6. Follow [Launch a group](#launch-a-group), but run the commands on your computer. First enter the address of the Neon database in the same PowerShell window. The input is hidden, and the address is forgotten when the window is closed:
 
@@ -368,7 +368,7 @@ Render publishes a new version after CI passes on `main`. Do not merge during a 
 
 | Limit | Expected use |
 | --- | --- |
-| Render: 750 hours a month for all free services of the account | About 240 hours |
+| Render: 750 hours a month for all free services of the account | About 500 hours |
 | Neon: 100 CU-hours a month for the project | About 35 CU-hours |
 
 The use depends on how often people open the app. If the Neon hours end, the database stops until the next month, so check them in the middle of the first month. Render charges for extra traffic if a payment card is added, and stops free services if it is not.
