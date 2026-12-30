@@ -64,6 +64,8 @@ public static class DependencyInjection
     public static IServiceCollection AddTelegramServices(this IServiceCollection services) =>
         services
             .AddSingleton<BotProfile>()
+            .AddSingleton<BotSetup>()
+            .AddSingleton<TelegramUpdateReceiver>()
             .AddSingleton<TelegramUpdateReader>()
             .AddScoped<BotSender>()
             .AddScoped<GroupChatService>()

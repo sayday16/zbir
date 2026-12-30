@@ -9,6 +9,7 @@ using Zbir.Domain.Polls;
 using Zbir.Domain.Recording;
 using Zbir.Domain.Reminders;
 using Zbir.Domain.Voting;
+using Zbir.Infrastructure.Telegram;
 
 namespace Zbir.Infrastructure.Persistence;
 
@@ -51,6 +52,8 @@ public sealed class ZbirDbContext(DbContextOptions<ZbirDbContext> options) : DbC
     public DbSet<Reminder> Reminders => Set<Reminder>();
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    public DbSet<HandledUpdate> HandledUpdates => Set<HandledUpdate>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ZbirDbContext).Assembly);
