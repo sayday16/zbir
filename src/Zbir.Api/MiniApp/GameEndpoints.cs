@@ -1,3 +1,4 @@
+using Zbir.Api.Jobs;
 using Zbir.Infrastructure.Balancing;
 using Zbir.Infrastructure.Games;
 using Zbir.Infrastructure.Voting;
@@ -32,14 +33,16 @@ internal static class GameEndpoints
             GameSetupService setup,
             [AsParameters] GameContext context) =>
             context.ChangeAsync(
-                caller => setup.ConfirmAttendanceAsync(caller, request.MemberIds, context.CancellationToken)));
+                caller => setup.ConfirmAttendanceAsync(caller, request.MemberIds, context.CancellationToken)))
+            .NotifiesJobs();
 
         game.MapDelete("/attendance/{memberId:guid}", (
             Guid memberId,
             GameSetupService setup,
             [AsParameters] GameContext context) =>
             context.ChangeAsync(
-                caller => setup.RevokeAttendanceAsync(caller, memberId, context.CancellationToken)));
+                caller => setup.RevokeAttendanceAsync(caller, memberId, context.CancellationToken)))
+            .NotifiesJobs();
 
         game.MapPut("/player-vote", (
             PlayerVoteRequest request,

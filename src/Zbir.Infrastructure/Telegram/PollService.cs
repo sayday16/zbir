@@ -27,14 +27,18 @@ public sealed class PollService(
     private static readonly string[] DayNames =
         ["неділя", "понеділок", "вівторок", "середа", "четвер", "п'ятниця", "субота"];
 
-    public async Task SendDueAsync(CancellationToken cancellationToken)
+    public async Task<bool> SendDueAsync(CancellationToken cancellationToken)
     {
         await ReportStuckAsync(cancellationToken);
+        var isEverythingDelivered = true;
 
         foreach (var (groupId, gameStartsAt) in await FindGamesToPollAsync(cancellationToken))
         {
-            await SendAsync(groupId, gameStartsAt, retriesUnconfirmed: false, cancellationToken);
+            var result = await SendAsync(groupId, gameStartsAt, retriesUnconfirmed: false, cancellationToken);
+            isEverythingDelivered &= result is not PollSendResult.NotDelivered;
         }
+
+        return isEverythingDelivered;
     }
 
     public async Task AssumeSentAsync(CancellationToken cancellationToken)

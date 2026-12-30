@@ -166,6 +166,7 @@ public sealed class TelegramWebhookTests : IAsyncLifetime
 
     private WebApplicationFactory<Program> CreateSite() => _api.WithWebHostBuilder(builder => builder
         .UseSetting("Telegram:UseWebhook", "true")
+        .UseSetting("Wake:Key", "test")
         .UseSetting("MiniApp:Url", SiteAddress));
 
     private string CreateUpdate() => Serialize(new Update

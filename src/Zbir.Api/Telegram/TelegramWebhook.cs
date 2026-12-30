@@ -2,6 +2,7 @@ using System.Text.Json;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 using Zbir.Infrastructure;
+using Zbir.Infrastructure.Jobs;
 using Zbir.Infrastructure.Persistence;
 using Zbir.Infrastructure.Telegram;
 
@@ -37,6 +38,7 @@ internal static class TelegramWebhook
         HttpContext context,
         WebhookSecret secret,
         TelegramUpdateReceiver receiver,
+        JobSignals signals,
         IHostApplicationLifetime lifetime,
         ILogger<TelegramUpdateReceiver> logger)
     {
@@ -55,6 +57,7 @@ internal static class TelegramWebhook
             if (update is not null)
             {
                 await receiver.ReceiveAsync(update, lifetime.ApplicationStopping);
+                signals.Notify();
             }
 
             return Results.Ok();

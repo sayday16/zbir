@@ -32,8 +32,28 @@ public sealed class BalanceServiceTests(PostgresFixture postgres) : IClassFixtur
         jar.CompleteImport(_scenario.Time.GetUtcNow(), _scenario.Time.GetUtcNow());
         await _scenario.SaveAsync(jar);
         _scenario.Time.Advance(TimeSpan.FromHours(3));
+        _scenario.Statement.Failure = new HttpRequestException("No connection");
 
         Assert.Contains("затримується", await AskAsync());
+    }
+
+    [Fact]
+    public async Task Balance_OldImport_IsRefreshedBeforeAnswer()
+    {
+        var member = await AddMemberAsync();
+        var jar = CreateJar(member);
+        jar.CompleteImport(_scenario.Time.GetUtcNow(), _scenario.Time.GetUtcNow());
+        await _scenario.SaveAsync(jar, LedgerEntry.Charge(member, 4000, _scenario.Time.GetUtcNow()));
+        _scenario.Time.Advance(TimeSpan.FromHours(3));
+        _scenario.Statement.Add(
+            "Від: Андрій Тестовий",
+            amountKopecks: 5000,
+            occurredAt: _scenario.Time.GetUtcNow() - TimeSpan.FromMinutes(1));
+
+        var text = await AskAsync();
+
+        Assert.Contains("На балансі: 10 грн", text);
+        Assert.Contains("18.01.2026 18:00", text);
     }
 
     [Fact]

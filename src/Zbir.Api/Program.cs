@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Zbir.Api;
+using Zbir.Api.Jobs;
 using Zbir.Api.MiniApp;
 using Zbir.Api.Telegram;
 using Zbir.Infrastructure;
@@ -15,17 +16,24 @@ var usesWebhook = builder.Configuration.GetValue<bool>("Telegram:UseWebhook");
 
 if (usesWebhook)
 {
-    builder.Services.AddTelegramWebhook(
-        builder.Configuration["Telegram:Token"],
-        builder.Configuration["MiniApp:Url"]);
+    builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
+    builder.Services
+        .AddTelegramWebhook(builder.Configuration["Telegram:Token"], builder.Configuration["MiniApp:Url"])
+        .AddDueJobs(builder.Configuration["Monobank:Token"]);
 }
 
 var app = builder.Build();
 
-if (args.Contains("migrate"))
+var isMigrationOnly = args.Contains("migrate");
+
+if (isMigrationOnly || builder.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
     await using var scope = app.Services.CreateAsyncScope();
     await scope.ServiceProvider.GetRequiredService<ZbirDbContext>().Database.MigrateAsync();
+}
+
+if (isMigrationOnly)
+{
     return;
 }
 
@@ -41,10 +49,12 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapHealthChecks("/health").AllowAnonymous();
+app.MapGet("/live", () => "OK").AllowAnonymous();
 
 if (usesWebhook)
 {
     app.MapTelegramWebhook();
+    app.MapWakeUp(builder.Configuration["Wake:Key"]);
 }
 
 var api = app.MapGroup("/api").RequireAuthorization();
