@@ -24,6 +24,8 @@ public static class GameErrors
     public const string RecordingNotFound = "recording_not_found";
     public const string TooManyActions = "too_many_actions";
     public const string MonthInvalid = "month_invalid";
+    public const string ProposalLocked = "proposal_locked";
+    public const string TooFewPlayers = "too_few_players";
     public const string VotingClosed = "voting_closed";
     public const string VoterAbsent = "voter_absent";
     public const string CandidateAbsent = "candidate_absent";

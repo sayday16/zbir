@@ -73,6 +73,15 @@ public sealed class StatisticsService(ZbirDbContext dbContext)
             GetLeaders(players, player => player.Wins));
     }
 
+    public async Task<IReadOnlyList<PlayerRow>> GetPlayersAsync(Guid groupId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(
+            IsolationLevel.RepeatableRead,
+            cancellationToken);
+
+        return (await LoadAsync(groupId, month: null, cancellationToken)).Players;
+    }
+
     private async Task<(IReadOnlyList<PlayerRow> Players, IReadOnlyCollection<Match> Matches)> LoadAsync(
         Guid groupId,
         DateOnly? month,

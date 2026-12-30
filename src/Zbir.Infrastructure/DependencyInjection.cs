@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Telegram.Bot;
+using Zbir.Infrastructure.Balancing;
 using Zbir.Infrastructure.Games;
 using Zbir.Infrastructure.Messaging;
 using Zbir.Infrastructure.Monobank;
@@ -42,6 +43,7 @@ public static class DependencyInjection
             .AddScoped<LateActionService>()
             .AddScoped<ChatSummaryService>()
             .AddScoped<FormatService>()
+            .AddScoped<TeamProposalService>()
             .AddScoped<StatisticsService>()
             .AddSingleton<ChatPeopleCounter>();
 

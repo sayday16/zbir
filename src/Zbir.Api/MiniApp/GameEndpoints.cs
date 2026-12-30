@@ -1,3 +1,4 @@
+using Zbir.Infrastructure.Balancing;
 using Zbir.Infrastructure.Games;
 using Zbir.Infrastructure.Voting;
 
@@ -13,6 +14,15 @@ internal static class GameEndpoints
 
         game.MapPut("/teams", (TeamsRequest request, GameSetupService setup, [AsParameters] GameContext context) =>
             context.ChangeAsync(caller => setup.SetTeamsAsync(caller, request.Lineups, context.CancellationToken)));
+
+        game.MapPost("/teams/proposal", async (
+            TeamsRequest request,
+            TeamProposalService proposals,
+            [AsParameters] GameContext context) =>
+            await proposals.ProposeAsync(
+                await context.GetCallerAsync(),
+                request.Lineups,
+                context.CancellationToken));
 
         game.MapPut("/format", (MatchFormatState request, FormatService formats, [AsParameters] GameContext context) =>
             context.ChangeAsync(caller => formats.SetForGameAsync(caller, request, context.CancellationToken)));

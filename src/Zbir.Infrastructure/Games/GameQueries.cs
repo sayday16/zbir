@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Zbir.Domain.Games;
 using Zbir.Domain.Groups;
+using Zbir.Domain.Polls;
 using Zbir.Infrastructure.Persistence;
 
 namespace Zbir.Infrastructure.Games;
@@ -17,6 +18,10 @@ internal static class GameQueries
             .Include(game => game.Players)
             .AsSplitQuery()
             .SingleAsync(game => game.Id == gameId, cancellationToken);
+
+    public static IQueryable<PollVote> VotesOf(this ZbirDbContext dbContext, Guid groupId, Guid gameId) =>
+        dbContext.PollVotes.Where(vote => dbContext.GamePolls.Any(
+            poll => poll.Id == vote.GamePollId && poll.GroupId == groupId && poll.GameId == gameId));
 
     public static Task<List<Match>> LoadMatchesAsync(
         this ZbirDbContext dbContext,

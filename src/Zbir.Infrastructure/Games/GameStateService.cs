@@ -87,9 +87,7 @@ public sealed class GameStateService(
             .Where(member => member.GroupId == game.GroupId)
             .OrderBy(member => member.DisplayName)
             .ToListAsync(cancellationToken);
-        var votes = await dbContext.PollVotes
-            .Where(vote => dbContext.GamePolls.Any(
-                poll => poll.Id == vote.GamePollId && poll.GroupId == game.GroupId && poll.GameId == game.Id))
+        var votes = await dbContext.VotesOf(game.GroupId, game.Id)
             .ToDictionaryAsync(vote => vote.TelegramUserId, vote => vote.WillCome, cancellationToken);
 
         return
