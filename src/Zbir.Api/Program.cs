@@ -8,33 +8,37 @@ using Zbir.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("Zbir"));
+var usesWebhook = builder.Configuration.GetValue<bool>("Telegram:UseWebhook");
+var connectionString = builder.Configuration.GetConnectionString("Zbir");
+
+builder.Services.AddInfrastructure(usesWebhook ? DatabaseAddress.ForSleepingDatabase(connectionString) : connectionString);
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
 builder.Services.AddMiniApp(builder.Configuration["Telegram:Token"]);
-
-var usesWebhook = builder.Configuration.GetValue<bool>("Telegram:UseWebhook");
 
 if (usesWebhook)
 {
     builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
     builder.Services
-        .AddTelegramWebhook(builder.Configuration["Telegram:Token"], builder.Configuration["MiniApp:Url"])
+        .AddTelegramWebhook(
+            builder.Configuration["Telegram:Token"],
+            builder.Configuration["MiniApp:Url"] is { Length: > 0 } url
+                ? url
+                : builder.Configuration["RENDER_EXTERNAL_URL"])
         .AddDueJobs(builder.Configuration["Monobank:Token"]);
 }
 
 var app = builder.Build();
 
-var isMigrationOnly = args.Contains("migrate");
-
-if (isMigrationOnly || builder.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+if (args.Contains("migrate"))
 {
     await using var scope = app.Services.CreateAsyncScope();
     await scope.ServiceProvider.GetRequiredService<ZbirDbContext>().Database.MigrateAsync();
+    return;
 }
 
-if (isMigrationOnly)
+if (builder.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
-    return;
+    await StartupMigration.ApplyAsync(DatabaseAddress.Parse(connectionString!));
 }
 
 if (!app.Services.GetRequiredService<InitDataValidator>().IsConfigured)

@@ -1,3 +1,4 @@
+using Zbir.Api.Jobs;
 using Zbir.Infrastructure.Telegram;
 
 namespace Zbir.Api.Telegram;
@@ -7,12 +8,15 @@ internal sealed class TelegramWebhookSetup(
     Uri siteAddress,
     WebhookSecret secret,
     TimeProvider timeProvider,
+    IHostApplicationLifetime lifetime,
     ILogger<TelegramWebhookSetup> logger) : BackgroundService
 {
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(10);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        await lifetime.WaitUntilStartedAsync(stoppingToken);
+
         while (true)
         {
             try

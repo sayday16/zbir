@@ -28,7 +28,7 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
 
         return services
-            .AddDbContext<ZbirDbContext>(options => options.UseNpgsql(connectionString))
+            .AddDbContext<ZbirDbContext>(options => options.UseNpgsql(DatabaseAddress.Parse(connectionString)))
             .AddScoped<AttendanceService>()
             .AddScoped<PaymentService>();
     }
