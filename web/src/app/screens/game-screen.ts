@@ -8,14 +8,15 @@ import { actionText } from '../game/action-text';
 import { GameContext } from '../game/game-context';
 import { AttendanceTab } from './attendance-tab';
 import { MatchesTab } from './matches-tab';
+import { PlayerTab } from './player-tab';
 import { RecordTab } from './record-tab';
 import { TeamsTab } from './teams-tab';
 
-type Tab = 'record' | 'teams' | 'attendance' | 'matches';
+type Tab = 'record' | 'teams' | 'attendance' | 'matches' | 'player';
 
 @Component({
   selector: 'app-game-screen',
-  imports: [RecordTab, TeamsTab, AttendanceTab, MatchesTab],
+  imports: [RecordTab, TeamsTab, AttendanceTab, MatchesTab, PlayerTab],
   providers: [GameContext],
   template: `
     <header class="top">
@@ -72,6 +73,9 @@ type Tab = 'record' | 'teams' | 'attendance' | 'matches';
           @case ('matches') {
             <app-matches-tab />
           }
+          @case ('player') {
+            <app-player-tab />
+          }
         }
       </main>
     } @else {
@@ -94,14 +98,15 @@ export class GameScreen implements OnInit {
   readonly closed = output<void>();
 
   protected readonly tabs = computed(() => {
-    const { isOrganizer, lateActionCount } = this.context.game();
+    const { isOrganizer, lateActionCount, voting } = this.context.game();
     const matches = lateActionCount > 0 ? `Матчі (${lateActionCount})` : 'Матчі';
 
     return [
       { id: 'record' as Tab, name: 'Запис' },
       { id: 'teams' as Tab, name: 'Склади' },
       ...(isOrganizer ? [{ id: 'attendance' as Tab, name: 'Присутні' }] : []),
-      { id: 'matches' as Tab, name: matches }
+      { id: 'matches' as Tab, name: matches },
+      ...(voting ? [{ id: 'player' as Tab, name: 'Гравець' }] : [])
     ];
   });
 

@@ -8,6 +8,7 @@ using Zbir.Domain.Payments;
 using Zbir.Domain.Polls;
 using Zbir.Domain.Recording;
 using Zbir.Domain.Reminders;
+using Zbir.Domain.Voting;
 
 namespace Zbir.Infrastructure.Persistence;
 
@@ -36,6 +37,8 @@ public sealed class ZbirDbContext(DbContextOptions<ZbirDbContext> options) : DbC
     public DbSet<GamePoll> GamePolls => Set<GamePoll>();
 
     public DbSet<PollVote> PollVotes => Set<PollVote>();
+
+    public DbSet<PlayerVote> PlayerVotes => Set<PlayerVote>();
 
     public DbSet<RecordingSession> RecordingSessions => Set<RecordingSession>();
 

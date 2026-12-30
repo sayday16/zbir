@@ -2,7 +2,7 @@
 
 Zbir helps a futsal group collect money for games and keep match statistics. Players use it through a Telegram bot and a Telegram Mini App that records matches live.
 
-The project is in progress. It has the skeleton (the solution, the database, containers and CI), a read-only monobank client, the domain model with its tables, payments (game charges, statement import and payer matching), a Telegram bot that registers players, posts the weekly poll and the monthly leaders, shows debts and reminds about them, and the Mini App for teams, attendance, live match recording and statistics. Unclear payments are reviewed with buttons in the bot, the rest is managed with worker commands.
+The project is in progress. It has the skeleton (the solution, the database, containers and CI), a read-only monobank client, the domain model with its tables, payments (game charges, statement import and payer matching), a Telegram bot that registers players, posts the weekly poll and the monthly leaders, shows debts and reminds about them, and the Mini App for teams, attendance, live match recording, statistics and the vote for the player of the evening. Unclear payments are reviewed with buttons in the bot, the rest is managed with worker commands.
 
 ## Architecture
 
@@ -97,6 +97,16 @@ flowchart LR
 - If the worker was off at 12:00, it sends the message later the same day, until 21:00. After that the month is skipped.
 - The database allows one message per group and month, so a restart cannot repeat it. If the result of sending is unknown, it is not repeated either. A match corrected after the message changes the Mini App, not the message.
 
+## Player of the evening rules
+
+- Players vote in the Mini App, on the "Гравець" tab of the game. A Telegram poll cannot limit voting to those who came or forbid a vote for oneself.
+- Only players with confirmed attendance vote and can be chosen. Everyone has one vote, not for oneself, and can change it until the end.
+- Voting opens two hours after the start of the game, when attendance is confirmed for at least three players. It ends the next day at 20:00 Kyiv time. If attendance is not confirmed by then, there is no voting.
+- Votes are secret. The Mini App never shows who voted for whom, even to the organizer. Until the end it shows only how many people voted. The database keeps the votes, so that each one counts once.
+- The most votes win, and a draw shares the title. If fewer than three people voted, there is no winner.
+- If attendance is revoked, the votes by this player and for this player do not count. The result is always calculated from the votes, so a correction changes it in the Mini App, but not in the message that was already sent.
+- The bot writes to the group chat when voting opens and when there is a winner, once for each. If the worker was off at 20:00, the result is sent the same evening until 21:00, later it is only in the Mini App.
+
 ## Payment rules
 
 - A payment goes to the balance at once. A game is charged only when attendance is confirmed, 20 UAH by default. If a game is cancelled, the money stays for the next one.
@@ -124,7 +134,7 @@ flowchart LR
 ## Outbox rules
 
 - A message that was certainly not delivered is sent again after 1, 5 and 15 minutes, then every 30 minutes. If Telegram asks to wait longer, all messages wait.
-- Reminders, requests to review payments and the monthly message stop at 21:00 Kyiv time, other messages stop after 24 hours.
+- Reminders, requests to review payments, the monthly message and the result of voting stop at 21:00 Kyiv time. The message about open voting stops when voting ends. Other messages stop after 24 hours.
 - If the person blocked the bot, the message is not repeated.
 - If the group chat became a supergroup, the message is sent to the new chat.
 - Messages stay in the `OutboxMessages` table with the status and the reason. The worker also writes failures to its log.

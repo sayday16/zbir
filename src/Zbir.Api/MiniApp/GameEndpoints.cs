@@ -1,4 +1,5 @@
 using Zbir.Infrastructure.Games;
+using Zbir.Infrastructure.Voting;
 
 namespace Zbir.Api.MiniApp;
 
@@ -29,6 +30,13 @@ internal static class GameEndpoints
             [AsParameters] GameContext context) =>
             context.ChangeAsync(
                 caller => setup.RevokeAttendanceAsync(caller, memberId, context.CancellationToken)));
+
+        game.MapPut("/player-vote", (
+            PlayerVoteRequest request,
+            PlayerVoteService votes,
+            [AsParameters] GameContext context) =>
+            context.ChangeAsync(
+                caller => votes.VoteAsync(caller, request.CandidateId, context.CancellationToken)));
 
         game.MapPost("/matches", (
             PlayedMatchInput input,
@@ -80,6 +88,8 @@ internal static class GameEndpoints
     private sealed record TeamsRequest(IReadOnlyList<IReadOnlyList<Guid>> Lineups);
 
     private sealed record AttendanceRequest(IReadOnlyList<Guid> MemberIds);
+
+    private sealed record PlayerVoteRequest(Guid CandidateId);
 
     private sealed record TakeRecordingRequest(bool TakesOver = false);
 

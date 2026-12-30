@@ -76,6 +76,10 @@ export class Api {
     return this.send('DELETE', `/games/${gameId}/attendance/${memberId}`);
   }
 
+  voteForPlayer(gameId: string, candidateId: string): Promise<GameState> {
+    return this.send('PUT', `/games/${gameId}/player-vote`, { candidateId });
+  }
+
   addMatch(gameId: string, match: PlayedMatch): Promise<GameState> {
     return this.send('POST', `/games/${gameId}/matches`, match);
   }

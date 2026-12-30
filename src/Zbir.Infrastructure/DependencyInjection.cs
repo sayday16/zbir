@@ -10,6 +10,7 @@ using Zbir.Infrastructure.Payments;
 using Zbir.Infrastructure.Persistence;
 using Zbir.Infrastructure.Statistics;
 using Zbir.Infrastructure.Telegram;
+using Zbir.Infrastructure.Voting;
 
 namespace Zbir.Infrastructure;
 
@@ -35,6 +36,7 @@ public static class DependencyInjection
             .AddScoped<GameAccess>()
             .AddScoped<GameSetupService>()
             .AddScoped<GameStateService>()
+            .AddScoped<PlayerVoteService>()
             .AddScoped<MatchReportService>()
             .AddScoped<RecordingService>()
             .AddScoped<LateActionService>()
@@ -71,6 +73,8 @@ public static class DependencyInjection
             .AddScoped<ReminderReportService>()
             .AddScoped<StatisticsService>()
             .AddScoped<MonthlyTopService>()
+            .AddScoped<PlayerVoteService>()
+            .AddScoped<VotingMessageService>()
             .AddScoped<OutboxSender>()
             .AddSingleton<PublishedMessages>()
             .AddScoped<OutboxDispatcher>()

@@ -97,6 +97,8 @@ public class OutboxMessageTests
     [Theory]
     [InlineData(OutboxKind.Reminder)]
     [InlineData(OutboxKind.MonthlyTop)]
+    [InlineData(OutboxKind.VotingOpened)]
+    [InlineData(OutboxKind.VotingResult)]
     public void Create_KindProtectedFromDuplicates_IsRejected(OutboxKind kind) =>
         Assert.Throws<ArgumentException>(() => OutboxMessage.Create(Guid.NewGuid(), kind, 1, "Text", Now));
 

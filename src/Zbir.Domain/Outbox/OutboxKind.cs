@@ -9,5 +9,7 @@ public enum OutboxKind
     JoinRequest = 5,
     JoinResult = 6,
     PaymentReview = 7,
-    MonthlyTop = 8
+    MonthlyTop = 8,
+    VotingOpened = 9,
+    VotingResult = 10
 }

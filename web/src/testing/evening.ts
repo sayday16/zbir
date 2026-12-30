@@ -26,6 +26,15 @@ export function createGame(changes: Partial<GameState> = {}): GameState {
     canRecord: true,
     lateActionCount: 0,
     previousLineups: [],
+    voting: {
+      phase: 'waiting',
+      startsAt: '2026-01-19T20:00:00Z',
+      endsAt: '2026-01-20T18:00:00Z',
+      voterCount: 0,
+      myCandidateId: null,
+      winnerIds: [],
+      winnerVotes: 0
+    },
     ...changes
   };
 }
