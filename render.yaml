@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: zbir
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /live
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: DOTNET_gcServer
+        value: "0"
+      - key: Telegram__UseWebhook
+        value: "true"
+      - key: Database__MigrateOnStartup
+        value: "true"
+      - key: Wake__Key
+        generateValue: true
+      - key: ConnectionStrings__Zbir
+        sync: false
+      - key: Telegram__Token
+        sync: false
+      - key: Monobank__Token
+        sync: false

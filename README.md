@@ -331,6 +331,69 @@ The free ngrok plan allows 20,000 requests a month. An open app asks for updates
 
 Saved actions belong to the address, so keep the same one during a game. An open app keeps working without internet. Telegram itself needs internet to open the app from the chat.
 
+## Run on Render and Neon
+
+This way is free and needs no server. `render.yaml` describes one web service on [Render](https://render.com/), and the database is on [Neon](https://neon.com/). The free service sleeps after 15 minutes without requests, so the first answer after a pause takes longer. Nothing is lost during sleep: Telegram repeats updates, and missed messages are sent after waking up.
+
+The API does the work of the worker here, without RabbitMQ. Never run a worker with the same bot token at the same time: it removes the webhook and takes the updates.
+
+1. Create a separate bot with [@BotFather](https://t.me/BotFather).
+
+2. Create a Neon project only for Zbir: PostgreSQL 17, a region in Frankfurt. In the settings of the compute set both the minimum and the maximum size to 0.25 CU, otherwise the free hours end sooner. Press Connect, turn connection pooling off and copy the address that starts with `postgresql://`.
+
+3. In Render choose New, then Blueprint, and select this repository. Render asks for three secrets: `ConnectionStrings__Zbir` is the address from Neon, `Telegram__Token` is the token of the bot, and `Monobank__Token` is the personal token of the bank. The tables are created on the first start.
+
+4. Open `https://<your service>.onrender.com/health`. The expected response is `Healthy`.
+
+5. Create two jobs on [cron-job.org](https://cron-job.org/), both with the time zone Europe/Kyiv:
+
+   | Job | Address | When | Header |
+   | --- | --- | --- | --- |
+   | Wake up and work | `/wake` | Every day, 8:00 to 22:59, at minutes 58 and 1 | `X-Wake-Key` with the value of `Wake__Key` from the Render settings |
+   | Stay awake during the game | `/live` | On the day of the game, 19:30 to 23:50, every 10 minutes | None |
+
+   Minute 58 wakes the app, and minute 1 runs what is due, so a poll planned for 15:00 is sent at 15:01. The first request of a pair may fail with a timeout while the app starts, and this is normal. Plan the poll, the game and reminders on the hour.
+
+6. Follow [Launch a group](#launch-a-group), but run the commands on your computer. First enter the address of the Neon database in the same PowerShell window. The input is hidden, and the address is forgotten when the window is closed:
+
+   ```powershell
+   $env:ConnectionStrings__Zbir = [Net.NetworkCredential]::new('', (Read-Host 'Neon address' -AsSecureString)).Password
+   ```
+
+   Then use `dotnet run --project src/Zbir.Worker --` instead of `docker compose run --rm worker`, always with a command after it. Without a command it starts the worker.
+
+Render publishes a new version after CI passes on `main`. Do not merge during a game.
+
+### Free limits
+
+| Limit | Expected use |
+| --- | --- |
+| Render: 750 hours a month for all free services of the account | About 240 hours |
+| Neon: 100 CU-hours a month for the project | About 35 CU-hours |
+
+The use depends on how often people open the app. If the Neon hours end, the database stops until the next month, so check them in the middle of the first month. Render charges for extra traffic if a payment card is added, and stops free services if it is not.
+
+### Backups of the remote database
+
+Neon keeps the history of a free project for six hours only. The script saves a daily copy to `Zbir-backups` in your user folder on Windows. It needs Docker Desktop. The address of the database is encrypted for your Windows user:
+
+```powershell
+.\backup-remote.ps1 connect
+.\backup-remote.ps1 schedule
+```
+
+The last 14 copies are kept. They contain names, debts and Telegram ids, so keep them private. To return to a copy, stop the service in Render, create a new empty Neon database, and restore the copy into it:
+
+```powershell
+.\backup-remote.ps1 restore zbir-20270104-100000.dump
+```
+
+Then set `ConnectionStrings__Zbir` in PowerShell to the new address as in step 6, run `dotnet run --project src/Zbir.Worker -- telegram restored`, change the address in Render and start the service.
+
+### Return to a computer or a server
+
+Stop the service in Render first. The worker removes the webhook when it starts, and nothing else is needed. The same Neon database can be used.
+
 ## Run on a server
 
 The server settings are in `compose.production.yaml`. They add HTTPS, close the ports of the database and the queue, start everything again after a reboot, and limit memory and logs. The server does not build anything: after every merge to `main` CI checks the code and publishes images for x64 and Arm to the GitHub Container Registry, tagged with the commit.

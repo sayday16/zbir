@@ -4,6 +4,7 @@ import { errorText } from '../core/error-text';
 import { formatDateTime } from '../core/format';
 import { GameSummary, GroupSummary } from '../core/models';
 import { PhoneStorage } from '../core/storage';
+import { waitForServer } from '../core/waking';
 import { formatText } from '../game/match-format';
 import { FormatChange, FormatEditor } from './format-editor';
 
@@ -23,6 +24,9 @@ const LIST_KEY = 'groups';
       @if (error(); as text) {
         <p class="banner danger" role="alert">{{ text }}</p>
         <button type="button" (click)="load()">Спробувати ще раз</button>
+      }
+      @if (isWaking()) {
+        <p class="banner" role="status">Сервер прокидається. Це займає до хвилини.</p>
       }
       @for (item of groups(); track item.group.id) {
         <section>
@@ -79,6 +83,7 @@ export class GameList {
 
   protected readonly groups = signal(this.storage.read<GroupGames[]>(LIST_KEY) ?? []);
   protected readonly isLoaded = signal(false);
+  protected readonly isWaking = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly editedGroupId = signal<string | null>(null);
   protected readonly isSaving = signal(false);
@@ -97,7 +102,10 @@ export class GameList {
     this.error.set(null);
 
     try {
-      const groups = await this.api.getGroups();
+      const groups = await waitForServer(
+        () => this.api.getGroups(),
+        () => this.isWaking.set(true)
+      );
       const items = await Promise.all(
         groups.map(async group => ({ group, games: await this.api.getGames(group.id) }))
       );
@@ -106,6 +114,8 @@ export class GameList {
       this.storage.write(LIST_KEY, items);
     } catch (error) {
       this.error.set(errorText(error));
+    } finally {
+      this.isWaking.set(false);
     }
   }
 

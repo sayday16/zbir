@@ -22,10 +22,12 @@ internal static class JobRegistration
             .AddJobs()
             .AddSingleton<IHostedService>(provider => new DueJobRunner(
                 provider.GetRequiredService<DueMessagesJob>(),
-                provider.GetRequiredService<JobSignals>().Messages))
+                provider.GetRequiredService<JobSignals>().Messages,
+                provider.GetRequiredService<IHostApplicationLifetime>()))
             .AddSingleton<IHostedService>(provider => new DueJobRunner(
                 provider.GetRequiredService<DuePaymentsJob>(),
-                provider.GetRequiredService<JobSignals>().Payments));
+                provider.GetRequiredService<JobSignals>().Payments,
+                provider.GetRequiredService<IHostApplicationLifetime>()));
     }
 
     public static void MapWakeUp(this IEndpointRouteBuilder app, string? key)
