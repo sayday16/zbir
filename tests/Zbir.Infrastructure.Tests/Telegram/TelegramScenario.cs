@@ -151,6 +151,15 @@ internal sealed class TelegramScenario(PostgresFixture postgres) : IAsyncDisposa
         }
     }
 
+    public async Task RestartAsync()
+    {
+        if (_services is not null)
+        {
+            await _services.DisposeAsync();
+            _services = null;
+        }
+    }
+
     public Task<List<OutboxMessage>> LoadOutboxAsync() => QueryAsync(
         dbContext => dbContext.OutboxMessages.AsNoTracking()
             .Where(message => message.GroupId == Group.Id)
@@ -184,11 +193,7 @@ internal sealed class TelegramScenario(PostgresFixture postgres) : IAsyncDisposa
 
     public async ValueTask DisposeAsync()
     {
-        if (_services is not null)
-        {
-            await _services.DisposeAsync();
-        }
-
+        await RestartAsync();
         await QueryAsync(dbContext => dbContext.OutboxMessages
             .Where(message => message.GroupId == Group.Id)
             .ExecuteDeleteAsync());
@@ -211,11 +216,14 @@ internal sealed class TelegramScenario(PostgresFixture postgres) : IAsyncDisposa
             .AddSingleton<ITelegramBotClient>(Bot)
             .AddScoped(_ => postgres.CreateContext())
             .AddScoped<PaymentService>()
-            .AddTelegramServices();
+            .AddTelegramServices()
+            .AddJobs();
 
         if (ImportsPayments)
         {
-            services.AddSingleton<IStatementSource>(Statement).AddScoped<StatementImporter>();
+            services.AddSingleton<IStatementSource>(Statement)
+                .AddScoped<StatementImporter>()
+                .AddSingleton<PaymentRefresher>();
         }
 
         if (RabbitMq is null)

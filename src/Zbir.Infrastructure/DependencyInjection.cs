@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Telegram.Bot;
 using Zbir.Infrastructure.Balancing;
 using Zbir.Infrastructure.Games;
+using Zbir.Infrastructure.Jobs;
 using Zbir.Infrastructure.Messaging;
 using Zbir.Infrastructure.Monobank;
 using Zbir.Infrastructure.Payments;
@@ -50,7 +51,8 @@ public static class DependencyInjection
     public static IServiceCollection AddMonobankImport(this IServiceCollection services) =>
         services
             .AddTransient<IStatementSource, MonobankStatementSource>()
-            .AddScoped<StatementImporter>();
+            .AddScoped<StatementImporter>()
+            .AddSingleton<PaymentRefresher>();
 
     public static IServiceCollection AddTelegramBot(this IServiceCollection services, string token) =>
         services
@@ -85,6 +87,13 @@ public static class DependencyInjection
             .AddScoped<BalanceService>()
             .AddScoped<PaymentReviewService>()
             .AddScoped<TelegramUpdateHandler>();
+
+    public static IServiceCollection AddJobs(this IServiceCollection services) =>
+        services
+            .AddSingleton<JobSignals>()
+            .AddSingleton<JobSteps>()
+            .AddSingleton<DueMessagesJob>()
+            .AddSingleton<DuePaymentsJob>();
 
     public static IServiceCollection AddOutboxQueue(this IServiceCollection services, string connectionString)
     {

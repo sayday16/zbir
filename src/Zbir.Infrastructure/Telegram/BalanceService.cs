@@ -3,13 +3,19 @@ using Microsoft.EntityFrameworkCore;
 using Zbir.Domain;
 using Zbir.Domain.Ledger;
 using Zbir.Domain.Payments;
+using Zbir.Infrastructure.Payments;
 using Zbir.Infrastructure.Persistence;
 
 namespace Zbir.Infrastructure.Telegram;
 
-public sealed class BalanceService(ZbirDbContext dbContext, BotSender sender, TimeProvider timeProvider)
+public sealed class BalanceService(
+    ZbirDbContext dbContext,
+    BotSender sender,
+    TimeProvider timeProvider,
+    PaymentRefresher? refresher = null)
 {
     private static readonly TimeSpan FreshFor = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan LongestRefresh = TimeSpan.FromSeconds(10);
 
     public async Task ShowAsync(long userId, CancellationToken cancellationToken)
     {
@@ -29,6 +35,11 @@ public sealed class BalanceService(ZbirDbContext dbContext, BotSender sender, Ti
 
         foreach (var member in members)
         {
+            if (refresher is not null)
+            {
+                await refresher.TryRefreshAsync(member.GroupId, LongestRefresh, cancellationToken);
+            }
+
             var groupName = await dbContext.Groups
                 .Where(group => group.Id == member.GroupId)
                 .Select(group => group.Name)
