@@ -7,7 +7,11 @@ import { GameContext } from '../game/game-context';
 import { TEAM_COUNTS, formatText } from '../game/match-format';
 import { FormatChange, FormatEditor } from './format-editor';
 
-type Draft = { teamCount: number; teamOf: Map<string, number> };
+interface Draft {
+  teamCount: number;
+  teamOf: Map<string, number>;
+  copiedIds: Set<string>;
+}
 
 @Component({
   selector: 'app-teams-tab',
@@ -51,6 +55,20 @@ type Draft = { teamCount: number; teamOf: Map<string, number> };
         </div>
         @if (previousDraft()) {
           <button type="button" class="wide" (click)="usePrevious()">Узяти склади минулої гри</button>
+        }
+        @if (canPropose()) {
+          <button
+            type="button"
+            class="wide"
+            [disabled]="playersToSplit() < current.teamCount || context.isBusy()"
+            (click)="propose()"
+          >
+            Запропонувати склади
+          </button>
+          <p class="hint">
+            Ділить порівну за перемогами й голами тих, хто проголосував «+», і тих, кого ти додаси вручну. Ще одне
+            натискання дасть інший варіант.
+          </p>
         }
         <p class="hint">{{ sizesText() }}</p>
       </section>
@@ -113,7 +131,14 @@ export class TeamsTab {
   protected readonly formatText = formatText;
   protected readonly isFormatOpen = signal(false);
   protected readonly canChangeFormat = computed(() => this.game().isOrganizer && this.game().matches.length === 0);
+  protected readonly canPropose = computed(() => this.game().isOrganizer && this.game().matches.length === 0);
   protected readonly draft = signal<Draft | null>(null);
+
+  protected readonly playersToSplit = computed(() => {
+    const voted = this.game().members.filter(member => member.willCome).map(member => member.id);
+
+    return new Set([...voted, ...this.chosenLineups().flat()]).size;
+  });
 
   protected readonly groups = computed(() => {
     const members = this.context.members();
@@ -153,7 +178,7 @@ export class TeamsTab {
     const known = new Set(members.map(member => member.id));
 
     return previousLineups.length > 0
-      ? toDraft(previousLineups.map(lineup => lineup.filter(id => known.has(id))))
+      ? copiedDraft(previousLineups.map(lineup => lineup.filter(id => known.has(id))))
       : null;
   });
 
@@ -178,6 +203,7 @@ export class TeamsTab {
 
   protected setCount(teamCount: number): void {
     this.draft.update(draft => ({
+      copiedIds: draft?.copiedIds ?? new Set(),
       teamCount,
       teamOf: new Map([...(draft?.teamOf ?? [])].filter(([, number]) => number <= teamCount))
     }));
@@ -186,6 +212,8 @@ export class TeamsTab {
   protected assign(memberId: string, number: number): void {
     this.draft.update(draft => {
       const teamOf = new Map(draft!.teamOf);
+      const copiedIds = new Set(draft!.copiedIds);
+      copiedIds.delete(memberId);
 
       if (teamOf.get(memberId) === number) {
         teamOf.delete(memberId);
@@ -193,7 +221,7 @@ export class TeamsTab {
         teamOf.set(memberId, number);
       }
 
-      return { ...draft!, teamOf };
+      return { ...draft!, teamOf, copiedIds };
     });
   }
 
@@ -203,15 +231,34 @@ export class TeamsTab {
     }
   }
 
-  protected async save(): Promise<void> {
-    const { teamOf } = this.draft()!;
-    const lineups = this.numbers().map(number =>
-      [...teamOf].filter(([, other]) => other === number).map(([memberId]) => memberId)
-    );
+  protected async propose(): Promise<void> {
+    const draft = this.draft();
 
-    if (await this.context.change(() => this.api.setTeams(this.game().id, lineups))) {
+    await this.context.run(async () => {
+      const { lineups } = await this.api.proposeTeams(this.game().id, this.chosenLineups());
+
+      if (this.draft() === draft) {
+        this.draft.set(toDraft(lineups));
+      }
+    });
+  }
+
+  protected async save(): Promise<void> {
+    if (await this.context.change(() => this.api.setTeams(this.game().id, this.lineups()))) {
       this.draft.set(null);
     }
+  }
+
+  private lineups(): string[][] {
+    const teamOf = [...(this.draft()?.teamOf ?? [])];
+
+    return this.numbers().map(number => teamOf.filter(([, other]) => other === number).map(([memberId]) => memberId));
+  }
+
+  private chosenLineups(): string[][] {
+    const copiedIds = this.draft()?.copiedIds;
+
+    return this.lineups().map(lineup => lineup.filter(id => !copiedIds?.has(id)));
   }
 
   private sizeText(number: number, size: number): string {
@@ -233,6 +280,11 @@ export class TeamsTab {
 function toDraft(lineups: string[][]): Draft {
   return {
     teamCount: lineups.length,
-    teamOf: new Map(lineups.flatMap((lineup, index) => lineup.map(id => [id, index + 1] as const)))
+    teamOf: new Map(lineups.flatMap((lineup, index) => lineup.map(id => [id, index + 1] as const))),
+    copiedIds: new Set()
   };
+}
+
+function copiedDraft(lineups: string[][]): Draft {
+  return { ...toDraft(lineups), copiedIds: new Set(lineups.flat()) };
 }

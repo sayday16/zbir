@@ -10,7 +10,8 @@ import {
   MatchFormat,
   MatchReport,
   PlayedMatch,
-  RecorderAction
+  RecorderAction,
+  TeamProposal
 } from './models';
 import { Telegram } from './telegram';
 
@@ -66,6 +67,10 @@ export class Api {
 
   setTeams(gameId: string, lineups: string[][]): Promise<GameState> {
     return this.send('PUT', `/games/${gameId}/teams`, { lineups });
+  }
+
+  proposeTeams(gameId: string, lineups: string[][]): Promise<TeamProposal> {
+    return this.send('POST', `/games/${gameId}/teams/proposal`, { lineups });
   }
 
   confirmAttendance(gameId: string, memberIds: string[]): Promise<GameState> {

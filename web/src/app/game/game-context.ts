@@ -43,7 +43,11 @@ export class GameContext {
     return this.game().teams.find(team => team.id === teamId)?.number ?? 0;
   }
 
-  async change(request: () => Promise<GameState>): Promise<boolean> {
+  change(request: () => Promise<GameState>): Promise<boolean> {
+    return this.run(() => this.store().change(request));
+  }
+
+  async run(task: () => Promise<void>): Promise<boolean> {
     if (this.isBusy()) {
       return false;
     }
@@ -52,7 +56,7 @@ export class GameContext {
     this.error.set(null);
 
     try {
-      await this.store().change(request);
+      await task();
 
       return true;
     } catch (error) {
