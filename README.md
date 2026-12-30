@@ -2,7 +2,7 @@
 
 Zbir helps a futsal group collect money for games and keep match statistics. Players use it through a Telegram bot and a Telegram Mini App that records matches live.
 
-The project is in progress. It has the skeleton (the solution, the database, containers and CI), a read-only monobank client, the domain model with its tables, payments (game charges, statement import and payer matching), a Telegram bot that registers players, posts the weekly poll and the monthly leaders, shows debts and reminds about them, and the Mini App for teams, attendance, live match recording, statistics and the vote for the player of the evening. Unclear payments are reviewed with buttons in the bot, the rest is managed with worker commands.
+The project is in progress. It has the skeleton (the solution, the database, containers and CI), a read-only monobank client, the domain model with its tables, payments (game charges, statement import and payer matching), a Telegram bot that registers players, posts the weekly poll and the monthly leaders, shows debts and reminds about them, and the Mini App for teams, attendance, live match recording, statistics, balanced teams and the vote for the player of the evening. Unclear payments are reviewed with buttons in the bot, the rest is managed with worker commands.
 
 ## Architecture
 
@@ -106,6 +106,17 @@ flowchart LR
 - The most votes win, and a draw shares the title. If fewer than three people voted, there is no winner.
 - If attendance is revoked, the votes by this player and for this player do not count. The result is always calculated from the votes, so a correction changes it in the Mini App, but not in the message that was already sent.
 - The bot writes to the group chat when voting opens and when there is a winner, once for each. If the worker was off at 20:00, the result is sent the same evening until 21:00, later it is only in the Mini App.
+
+## Balanced teams rules
+
+- On the "Склади" tab the organizer can ask for balanced teams with the "Запропонувати склади" button. The proposal only fills the draft: the organizer changes it if needed and saves it as usual.
+- The proposal includes everyone who voted "+" in the poll and everyone the organizer added to the draft by hand. Players copied from the lineups of the previous game are not counted as added by hand.
+- Strength is half the share of matches won and half the goals per match, for all time. Both are compared with the group average and scaled by how much players differ, so goals and wins weigh the same.
+- A newcomer is an average player. With few matches the estimate stays close to the average, as if everyone had ten more average matches.
+- Team sizes differ by one player at most. Teams are compared by average strength.
+- Pressing the button again gives another split that is almost as even, so teams are not the same every week. If only one split is even, it stays.
+- After the first match of the evening teams are changed only by hand.
+- Nobody sees the strength of players, and the API does not return it.
 
 ## Payment rules
 
